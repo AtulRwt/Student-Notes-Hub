@@ -26,6 +26,7 @@ import ChatPage from './pages/ChatPage';
 import ChatDebugPage from './pages/ChatDebugPage';
 import MyNotesPage from './pages/MyNotesPage';
 import CollectionDetailPage from './pages/CollectionDetailPage';
+import StudyGroupsPage from './pages/StudyGroupsPage';
 import StudyGroupDetailPage from './pages/StudyGroupDetailPage';
 import OnboardingChatbot from './components/onboarding/OnboardingChatbot';
 
@@ -247,6 +248,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <CollectionDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/study-groups"
+                element={
+                  <ProtectedRoute>
+                    <StudyGroupsPage />
                   </ProtectedRoute>
                 }
               />

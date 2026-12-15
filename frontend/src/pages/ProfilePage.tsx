@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '../store/authStore';
 import { useNotesStore } from '../store/notesStore';
@@ -35,10 +35,14 @@ interface ProfilePageProps {
   initialEditing?: boolean;
 }
 
+const PROFILE_TABS = ['notes', 'collections', 'groups', 'network'] as const;
+type ProfileTab = (typeof PROFILE_TABS)[number];
+
 const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user: authUser, logout, setUser } = useAuthStore();
-  const { fetchNotes, notes, isLoading } = useNotesStore();
+  const { fetchNotes, notes } = useNotesStore();
   const { fetchConnectionRequests } = useNetworkStore();
   const [userNotes, setUserNotes] = useState<Note[]>([]);
   const [isEditing, setIsEditing] = useState(initialEditing);
@@ -46,7 +50,15 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
   useEffect(() => {
     setIsEditing(initialEditing);
   }, [initialEditing]);
-  const [activeTab, setActiveTab] = useState<'notes' | 'collections' | 'groups' | 'network'>('notes');
+
+  const tabParam = searchParams.get('tab') as ProfileTab | null;
+  const activeTab: ProfileTab = tabParam && PROFILE_TABS.includes(tabParam) ? tabParam : 'notes';
+  const selectedTabIndex = PROFILE_TABS.indexOf(activeTab);
+
+  const handleTabChange = (index: number) => {
+    const nextTab = PROFILE_TABS[index] ?? 'notes';
+    setSearchParams(nextTab === 'notes' ? {} : { tab: nextTab }, { replace: true });
+  };
   const [isLoadingNotes, setIsLoadingNotes] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -303,7 +315,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
           />
           
           <div className="glass rounded-lg p-4 mb-6">
-            <Tab.Group>
+            <Tab.Group selectedIndex={selectedTabIndex} onChange={handleTabChange}>
               <Tab.List className="flex p-1 space-x-2 bg-dark-light/30 rounded-lg mb-4">
                 <Tab className={({ selected }: { selected: boolean }) => 
                   `w-full py-2.5 text-sm font-medium rounded-md transition-all ${
@@ -311,7 +323,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                       ? 'bg-dark-light text-blue-400 shadow'
                       : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
                   }`
-                } onClick={() => setActiveTab('notes')}>
+                }>
                   <div className="flex items-center justify-center">
                     <FaBookmark className="mr-2" /> 
                     <span>Notes</span>
@@ -323,7 +335,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                       ? 'bg-dark-light text-blue-400 shadow'
                       : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
                   }`
-                } onClick={() => setActiveTab('collections')}>
+                }>
                   <div className="flex items-center justify-center">
                     <FaPlus className="mr-2" /> 
                     <span>Collections</span>
@@ -335,7 +347,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                       ? 'bg-dark-light text-blue-400 shadow'
                       : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
                   }`
-                } onClick={() => setActiveTab('groups')}>
+                }>
                   <div className="flex items-center justify-center">
                     <FaUsers className="mr-2" /> 
                     <span>Study Groups</span>
@@ -347,7 +359,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                       ? 'bg-dark-light text-blue-400 shadow'
                       : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
                   }`
-                } onClick={() => setActiveTab('network')}>
+                }>
                   <div className="flex items-center justify-center">
                     <FaUserFriends className="mr-2" /> 
                     <span>Network</span>

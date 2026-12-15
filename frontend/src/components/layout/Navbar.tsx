@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaSignInAlt, FaUserPlus, FaSignOutAlt, FaUser, FaBars, FaTimes, FaUserFriends, FaNetworkWired, FaChevronDown, FaCog, FaBell, FaBookmark, FaPen, FaSlidersH, FaQuestionCircle, FaCommentAlt } from 'react-icons/fa';
+import { FaSignInAlt, FaUserPlus, FaSignOutAlt, FaUser, FaBars, FaTimes, FaUserFriends, FaUsers, FaNetworkWired, FaChevronDown, FaCog, FaBell, FaBookmark, FaPen, FaSlidersH, FaQuestionCircle, FaCommentAlt } from 'react-icons/fa';
 import { useAuthStore } from '../../store/authStore';
 import NotificationsButton from './NotificationsButton';
 import Avatar from '../shared/Avatar';
@@ -88,6 +88,12 @@ const Navbar = () => {
                     className="px-3 py-2 rounded-md text-sm font-medium hover:text-blue-400 transition-colors flex items-center"
                   >
                     <FaNetworkWired className="mr-1 text-purple-400" /> Connections
+                  </Link>
+                  <Link
+                    to="/study-groups"
+                    className="px-3 py-2 rounded-md text-sm font-medium hover:text-blue-400 transition-colors flex items-center"
+                  >
+                    <FaUsers className="mr-1 text-cyan-400" /> Study Groups
                   </Link>
                   <Link
                     to="/chat"
@@ -277,6 +283,13 @@ const Navbar = () => {
                   onClick={() => setIsMenuOpen(false)}
                 >
                   <FaNetworkWired className="mr-1 text-purple-400" /> Connections
+                </Link>
+                <Link
+                  to="/study-groups"
+                  className="block px-3 py-2 rounded-md text-base font-medium hover:text-blue-400 transition-colors flex items-center"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  <FaUsers className="mr-1 text-cyan-400" /> Study Groups
                 </Link>
                 <Link
                   to="/chat"

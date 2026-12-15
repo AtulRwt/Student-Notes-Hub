@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { FaUsers, FaPlus, FaChevronRight, FaCrown, FaSearch, FaEdit, FaTrash, FaTimes, FaSave, FaCompass, FaSignInAlt, FaCheck } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
 import apiClient from '../../api/axios';
@@ -226,14 +226,22 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user }) => {
           <h2 className="gradient-text text-xl font-bold">Study Circles</h2>
         </div>
         
-        {!showForm && (
-          <button 
-            onClick={handleCreateNew}
-            className="bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 px-3 py-1 rounded-md text-sm flex items-center"
+        <div className="flex items-center gap-2">
+          <Link
+            to="/study-groups"
+            className="bg-dark-lighter hover:bg-dark-light text-light/80 hover:text-light px-3 py-1 rounded-md text-sm border border-dark-accent transition-colors"
           >
-            <FaPlus className="mr-1" /> Create Group
-          </button>
-        )}
+            All Groups
+          </Link>
+          {!showForm && (
+            <button 
+              onClick={handleCreateNew}
+              className="bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 px-3 py-1 rounded-md text-sm flex items-center"
+            >
+              <FaPlus className="mr-1" /> Create Group
+            </button>
+          )}
+        </div>
       </div>
 
       {error && (
