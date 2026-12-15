@@ -74,11 +74,6 @@ const FeedPage = () => {
     }
   }, [notes, user?.interests]);
 
-  const handleCreateGroup = () => {
-    // In a real app, this would open a modal or navigate to a create group page
-    alert('Create study group feature coming soon!');
-  };
-
   if (!isAuthenticated || !user) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -103,10 +98,7 @@ const FeedPage = () => {
 
         {/* Right Sidebar - Study Groups & Trending */}
         <div className="lg:col-span-1">
-          <StudyGroupsComponent
-            user={user}
-            onCreateGroup={handleCreateGroup}
-          />
+          <StudyGroupsComponent user={user} />
 
           <div className="glass rounded-lg p-6">
             <h2 className="gradient-text text-xl font-bold mb-4">Trending Tags</h2>

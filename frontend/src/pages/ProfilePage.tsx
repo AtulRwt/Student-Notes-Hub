@@ -31,13 +31,21 @@ interface ExtendedUser extends User {
   createdAt: string;
 }
 
-const ProfilePage = () => {
+interface ProfilePageProps {
+  initialEditing?: boolean;
+}
+
+const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
   const navigate = useNavigate();
   const { user: authUser, logout, setUser } = useAuthStore();
   const { fetchNotes, notes, isLoading } = useNotesStore();
   const { fetchConnectionRequests } = useNetworkStore();
   const [userNotes, setUserNotes] = useState<Note[]>([]);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(initialEditing);
+
+  useEffect(() => {
+    setIsEditing(initialEditing);
+  }, [initialEditing]);
   const [activeTab, setActiveTab] = useState<'notes' | 'collections' | 'groups' | 'network'>('notes');
   const [isLoadingNotes, setIsLoadingNotes] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -131,16 +139,6 @@ const ProfilePage = () => {
     logout();
     toast.success('Logged out successfully');
     navigate('/');
-  };
-
-  const handleCreateCollection = () => {
-    // In a real app, this would open a modal or navigate to a create collection page
-    toast.success('Create collection feature coming soon!');
-  };
-
-  const handleCreateGroup = () => {
-    // In a real app, this would open a modal or navigate to a create group page
-    toast.success('Create study group feature coming soon!');
   };
   
   // Modify the refreshUserProfile function to be more robust
@@ -389,11 +387,11 @@ const ProfilePage = () => {
                 </Tab.Panel>
                 
                 <Tab.Panel>
-                  <ResourceCollections user={user} onCreateCollection={handleCreateCollection} />
+                  <ResourceCollections user={user} />
                 </Tab.Panel>
                 
                 <Tab.Panel>
-                  <StudyGroups user={user} onCreateGroup={handleCreateGroup} />
+                  <StudyGroups user={user} />
                 </Tab.Panel>
                 
                 <Tab.Panel>

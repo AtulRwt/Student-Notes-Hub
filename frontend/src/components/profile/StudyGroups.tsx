@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FaUsers, FaPlus, FaChevronRight, FaCrown, FaSearch, FaEdit, FaTrash, FaTimes, FaSave } from 'react-icons/fa';
+import { FaUsers, FaPlus, FaChevronRight, FaCrown, FaSearch, FaEdit, FaTrash, FaTimes, FaSave, FaCompass, FaSignInAlt, FaCheck } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
 import apiClient from '../../api/axios';
 import type { StudyGroup, User } from '../../types';
@@ -11,11 +11,19 @@ interface StudyGroupsProps {
   onCreateGroup?: () => void;
 }
 
-const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
+interface PublicStudyGroup extends StudyGroup {
+  isMember?: boolean;
+}
+
+const StudyGroups: React.FC<StudyGroupsProps> = ({ user }) => {
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<'my-groups' | 'discover'>('my-groups');
   const [searchQuery, setSearchQuery] = useState('');
   const [groups, setGroups] = useState<StudyGroup[]>([]);
+  const [publicGroups, setPublicGroups] = useState<PublicStudyGroup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingPublic, setIsLoadingPublic] = useState(false);
+  const [joiningId, setJoiningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Form state
@@ -30,6 +38,12 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
     fetchStudyGroups();
   }, [user.id]);
 
+  useEffect(() => {
+    if (activeTab === 'discover') {
+      fetchPublicGroups();
+    }
+  }, [activeTab]);
+
   const fetchStudyGroups = async () => {
     setIsLoading(true);
     setError(null);
@@ -43,6 +57,22 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
       setGroups([]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchPublicGroups = async () => {
+    setIsLoadingPublic(true);
+    setError(null);
+
+    try {
+      const response = await apiClient.get<PublicStudyGroup[]>('/api/study-groups');
+      setPublicGroups(Array.isArray(response.data) ? response.data : []);
+    } catch (err: any) {
+      console.error('Error fetching public study groups:', err);
+      setError(err.response?.data?.error || err.response?.data?.message || 'Failed to load public study groups');
+      setPublicGroups([]);
+    } finally {
+      setIsLoadingPublic(false);
     }
   };
 
@@ -129,23 +159,50 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
     }
   };
 
+  const handleJoinGroup = async (group: PublicStudyGroup, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setJoiningId(group.id);
+    try {
+      await apiClient.post(`/api/study-groups/${group.id}/join`);
+      const updatedGroup: PublicStudyGroup = {
+        ...group,
+        isMember: true,
+        members: group.members + 1
+      };
+      setPublicGroups((prev) =>
+        prev.map((g) => (g.id === group.id ? updatedGroup : g))
+      );
+      setGroups((prev) =>
+        prev.some((g) => g.id === group.id) ? prev : [...prev, updatedGroup]
+      );
+      toast.success(`Joined ${group.name}`);
+    } catch (err: any) {
+      console.error('Error joining study group:', err);
+      toast.error(err.response?.data?.error || err.response?.data?.message || 'Failed to join study group');
+    } finally {
+      setJoiningId(null);
+    }
+  };
+
   const handleCardClick = (group: StudyGroup, e: React.MouseEvent) => {
-    // Prevent navigation if clicking on edit/delete buttons
+    // Prevent navigation if clicking on edit/delete/join buttons
     if ((e.target as Element).closest('button')) {
       e.stopPropagation();
       return;
     }
     
-    navigate(`/groups/${group.id}`);
+    navigate(`/study-groups/${group.id}`);
   };
 
+  const displayedSource = activeTab === 'my-groups' ? groups : publicGroups;
+
   const filteredGroups = searchQuery.trim() 
-    ? groups.filter(group => 
+    ? displayedSource.filter(group => 
         group.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (group.description?.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (group.course?.toLowerCase().includes(searchQuery.toLowerCase()))
       )
-    : groups;
+    : displayedSource;
 
   if (isLoading) {
     return (
@@ -261,6 +318,32 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
         </div>
       )}
 
+      {/* Tabs: My Groups / Discover */}
+      <div className="flex gap-2 mb-4 border-b border-dark-accent pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('my-groups')}
+          className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center gap-1.5 transition-colors ${
+            activeTab === 'my-groups'
+              ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
+              : 'text-light/70 hover:text-light hover:bg-dark-lighter'
+          }`}
+        >
+          <FaUsers size={12} /> My Groups ({groups.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('discover')}
+          className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center gap-1.5 transition-colors ${
+            activeTab === 'discover'
+              ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
+              : 'text-light/70 hover:text-light hover:bg-dark-lighter'
+          }`}
+        >
+          <FaCompass size={12} /> Discover Groups
+        </button>
+      </div>
+
       {/* Search Bar */}
       <div className="relative mb-4">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -277,69 +360,109 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
 
       {/* Groups List */}
       <div className="space-y-3">
-        {filteredGroups.length > 0 ? (
-          filteredGroups.map((group) => (
-            <div 
-              key={group.id}
-              className="glass-light p-4 rounded-lg cursor-pointer transition-all hover:border-blue-500/30 border border-transparent"
-              onClick={(e) => handleCardClick(group, e)}
-            >
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <div className="flex items-center">
-                    <h3 className="font-bold">{group.name}</h3>
-                    {group.isAdmin && (
-                      <span className="ml-2 text-yellow-400" title="You are an admin">
-                        <FaCrown size={12} />
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-light/70 mt-1">{group.description}</p>
-                  
-                  <div className="flex items-center text-xs text-light/70 mt-2">
-                    <span className="mr-3">{group.members} member{group.members !== 1 ? 's' : ''}</span>
-                    {group.course && <span>{group.course}</span>}
-                  </div>
-                </div>
-                
-                <div className="flex items-center">
-                  {group.isAdmin && (
-                    <div className="flex mr-2">
-                      <button 
-                        onClick={() => handleEdit(group)}
-                        className="text-blue-400 hover:text-blue-300 mr-2"
-                        title="Edit group"
-                      >
-                        <FaEdit />
-                      </button>
-                      <button 
-                        onClick={() => handleDelete(group.id, group.isAdmin)}
-                        className="text-red-400 hover:text-red-300"
-                        title="Delete group"
-                      >
-                        <FaTrash />
-                      </button>
+        {activeTab === 'discover' && isLoadingPublic ? (
+          <LoadingSkeleton type="card" count={2} />
+        ) : filteredGroups.length > 0 ? (
+          filteredGroups.map((group) => {
+            const publicGroup = group as PublicStudyGroup;
+            const isMember = activeTab === 'my-groups' || Boolean(publicGroup.isMember) || group.isAdmin;
+
+            return (
+              <div 
+                key={group.id}
+                className="glass-light p-4 rounded-lg cursor-pointer transition-all hover:border-blue-500/30 border border-transparent"
+                onClick={(e) => handleCardClick(group, e)}
+              >
+                <div className="flex justify-between items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center">
+                      <h3 className="font-bold truncate">{group.name}</h3>
+                      {group.isAdmin && (
+                        <span className="ml-2 text-yellow-400 shrink-0" title="You are an admin">
+                          <FaCrown size={12} />
+                        </span>
+                      )}
                     </div>
-                  )}
-                  <FaChevronRight className="text-light/50" />
+                    <p className="text-sm text-light/70 mt-1 line-clamp-2">{group.description}</p>
+                    
+                    <div className="flex items-center text-xs text-light/70 mt-2">
+                      <span className="mr-3">{group.members} member{group.members !== 1 ? 's' : ''}</span>
+                      {group.course && (
+                        <span className="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300">
+                          {group.course}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center shrink-0">
+                    {activeTab === 'discover' && (
+                      isMember ? (
+                        <span className="mr-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-green-500/15 text-green-400 border border-green-500/20">
+                          <FaCheck size={10} /> Joined
+                        </span>
+                      ) : (
+                        <button
+                          onClick={(e) => handleJoinGroup(publicGroup, e)}
+                          disabled={joiningId === group.id}
+                          className="mr-2 bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1"
+                        >
+                          <FaSignInAlt size={10} />
+                          {joiningId === group.id ? 'Joining...' : 'Join'}
+                        </button>
+                      )
+                    )}
+                    {group.isAdmin && (
+                      <div className="flex mr-2">
+                        <button 
+                          onClick={() => handleEdit(group)}
+                          className="text-blue-400 hover:text-blue-300 mr-2"
+                          title="Edit group"
+                        >
+                          <FaEdit />
+                        </button>
+                        <button 
+                          onClick={() => handleDelete(group.id, group.isAdmin)}
+                          className="text-red-400 hover:text-red-300"
+                          title="Delete group"
+                        >
+                          <FaTrash />
+                        </button>
+                      </div>
+                    )}
+                    <FaChevronRight className="text-light/50" />
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         ) : (
           <div className="glass-light p-6 rounded-lg text-center">
             <p className="text-light/70 mb-4">
               {searchQuery ? 
                 'No study groups match your search' : 
-                'You are not part of any study groups yet'}
+                activeTab === 'discover'
+                  ? 'No public study groups available yet'
+                  : 'You are not part of any study groups yet'}
             </p>
             {!searchQuery && (
-              <button
-                onClick={handleCreateNew}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md transition-colors inline-flex items-center"
-              >
-                <FaPlus className="mr-2" /> Create Your First Study Group
-              </button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  onClick={handleCreateNew}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md transition-colors inline-flex items-center"
+                >
+                  <FaPlus className="mr-2" /> Create Your First Study Group
+                </button>
+                {activeTab === 'my-groups' && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('discover')}
+                    className="bg-dark-lighter hover:bg-dark-light text-light border border-dark-accent px-4 py-2 rounded-md transition-colors inline-flex items-center"
+                  >
+                    <FaCompass className="mr-2" /> Browse Public Groups
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}

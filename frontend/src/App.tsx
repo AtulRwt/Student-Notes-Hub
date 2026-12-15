@@ -24,6 +24,9 @@ import FeedbackPage from './pages/FeedbackPage';
 import SettingsPage from './pages/SettingsPage';
 import ChatPage from './pages/ChatPage';
 import ChatDebugPage from './pages/ChatDebugPage';
+import MyNotesPage from './pages/MyNotesPage';
+import CollectionDetailPage from './pages/CollectionDetailPage';
+import StudyGroupDetailPage from './pages/StudyGroupDetailPage';
 import OnboardingChatbot from './components/onboarding/OnboardingChatbot';
 
 // Set up React Query
@@ -88,6 +91,14 @@ function App() {
                 }
               />
               <Route
+                path="/notes/my-notes"
+                element={
+                  <ProtectedRoute>
+                    <MyNotesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/notes/:id"
                 element={
                   <ProtectedRoute>
@@ -134,6 +145,23 @@ function App() {
                       </div>
                     }>
                       <ProfilePage />
+                    </ErrorBoundary>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/profile/edit"
+                element={
+                  <ProtectedRoute>
+                    <ErrorBoundary fallback={
+                      <div className="container mx-auto py-8 px-4">
+                        <div className="bg-red-900/20 text-red-400 p-4 rounded-md">
+                          <h2 className="text-xl font-bold mb-2">Error displaying profile</h2>
+                          <p>There was an error loading your profile. Please try refreshing the page or contact support.</p>
+                        </div>
+                      </div>
+                    }>
+                      <ProfilePage initialEditing={true} />
                     </ErrorBoundary>
                   </ProtectedRoute>
                 }
@@ -209,6 +237,24 @@ function App() {
                     }>
                       <SettingsPage />
                     </ErrorBoundary>
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Collections & Study Groups detail pages */}
+              <Route
+                path="/collections/:id"
+                element={
+                  <ProtectedRoute>
+                    <CollectionDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/study-groups/:id"
+                element={
+                  <ProtectedRoute>
+                    <StudyGroupDetailPage />
                   </ProtectedRoute>
                 }
               />

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FaPlus, FaClock, FaShare, FaLock, FaEdit, FaTrash, FaSave, FaTimes } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import apiClient from '../../api/axios';
 import type { User, Collection } from '../../types';
 import LoadingSkeleton from '../ui/LoadingSkeleton';
@@ -18,7 +18,8 @@ interface ResourceCollectionsProps {
   onCreateCollection?: () => void;
 }
 
-const ResourceCollections: React.FC<ResourceCollectionsProps> = ({ user, onCreateCollection }) => {
+const ResourceCollections: React.FC<ResourceCollectionsProps> = ({ user }) => {
+  const navigate = useNavigate();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -239,7 +240,8 @@ const ResourceCollections: React.FC<ResourceCollectionsProps> = ({ user, onCreat
           collections.map(collection => (
             <div 
               key={collection.id} 
-              className="glass-light p-4 rounded-lg border border-blue-500/20 hover:border-blue-500/40 transition-colors"
+              onClick={() => navigate(`/collections/${collection.id}`)}
+              className="glass-light p-4 rounded-lg border border-blue-500/20 hover:border-blue-500/40 transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-semibold">{collection.name}</h3>
@@ -266,14 +268,20 @@ const ResourceCollections: React.FC<ResourceCollectionsProps> = ({ user, onCreat
                 </div>
                 <div className="flex gap-2">
                   <button 
-                    onClick={() => handleEdit(collection)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEdit(collection);
+                    }}
                     className="text-blue-400 text-xs hover:text-blue-300 transition-colors"
                     title="Edit collection"
                   >
                     <FaEdit />
                   </button>
                   <button 
-                    onClick={() => handleDelete(collection.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(collection.id);
+                    }}
                     className="text-red-400 text-xs hover:text-red-300 transition-colors"
                     title="Delete collection"
                   >
@@ -281,6 +289,7 @@ const ResourceCollections: React.FC<ResourceCollectionsProps> = ({ user, onCreat
                   </button>
                   <Link 
                     to={`/collections/${collection.id}`}
+                    onClick={(e) => e.stopPropagation()}
                     className="text-purple-400 text-xs hover:text-purple-300 transition-colors"
                     title="View collection"
                   >
