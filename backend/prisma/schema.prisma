@@ -38,6 +38,10 @@ model User {
   causedNotifications Notification[] @relation("notificationCauser")
   // User settings
   settings      UserSettings?
+  // Study groups and collections
+  createdStudyGroups    StudyGroup[]
+  studyGroupMemberships StudyGroupMember[]
+  collections           Collection[]
 }
 
 // User settings model to store all user preferences
@@ -69,6 +73,7 @@ model Note {
   favorites   Favorite[]
   comments    Comment[]
   summaries   NoteSummary[] // Relation to user-specific summaries
+  collections CollectionNote[]
 }
 
 // New model for user-specific note summaries
@@ -259,4 +264,61 @@ model MessageReaction {
   
   @@unique([messageId, userId, emoji])
   @@index([messageId])
+}
+
+// Study Groups & Collections
+model StudyGroup {
+  id          String             @id @default(uuid())
+  name        String
+  description String?
+  course      String?
+  createdById String
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  createdBy   User               @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  members     StudyGroupMember[]
+
+  @@index([createdById])
+}
+
+model StudyGroupMember {
+  id       String     @id @default(uuid())
+  groupId  String
+  userId   String
+  role     String     @default("member")
+  joinedAt DateTime   @default(now())
+  group    StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([groupId])
+  @@index([userId])
+}
+
+model Collection {
+  id          String           @id @default(uuid())
+  name        String
+  description String?
+  isPublic    Boolean          @default(false)
+  userId      String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes       CollectionNote[]
+
+  @@index([userId])
+  @@index([isPublic])
+}
+
+model CollectionNote {
+  id           String     @id @default(uuid())
+  collectionId String
+  noteId       String
+  addedAt      DateTime   @default(now())
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  note         Note       @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, noteId])
+  @@index([collectionId])
+  @@index([noteId])
 }

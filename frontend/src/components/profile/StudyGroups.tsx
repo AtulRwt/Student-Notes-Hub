@@ -35,63 +35,12 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
     setError(null);
     
     try {
-      // In a real application, this would be an API call to fetch the user's study groups
-      const response = await apiClient.get(`/api/users/${user.id}/study-groups`);
-      
-      // If the API exists and returns data, use it
-      if (response.data) {
-        setGroups(response.data);
-      } else {
-        // Otherwise use demo data
-        setGroups([
-          {
-            id: '1',
-            name: 'Advanced Algorithms Study Group',
-            description: 'Weekly discussions on algorithms and problem-solving',
-            members: 24,
-            isAdmin: true,
-            course: 'B.Tech. Information Technology',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          },
-          {
-            id: '2',
-            name: 'Database Systems',
-            description: 'Preparing for the final DB exam',
-            members: 12,
-            isAdmin: false,
-            course: 'B.Sc. Computer Science',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          }
-        ]);
-      }
+      const response = await apiClient.get<StudyGroup[]>(`/api/users/${user.id}/study-groups`);
+      setGroups(Array.isArray(response.data) ? response.data : []);
     } catch (err: any) {
       console.error('Error fetching study groups:', err);
-      
-      // If API fails, use demo data
-      setGroups([
-        {
-          id: '1',
-          name: 'Advanced Algorithms Study Group',
-          description: 'Weekly discussions on algorithms and problem-solving',
-          members: 24,
-          isAdmin: true,
-          course: 'B.Tech. Information Technology',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        },
-        {
-          id: '2',
-          name: 'Database Systems',
-          description: 'Preparing for the final DB exam',
-          members: 12,
-          isAdmin: false,
-          course: 'B.Sc. Computer Science',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }
-      ]);
+      setError(err.response?.data?.error || err.response?.data?.message || 'Failed to load study groups');
+      setGroups([]);
     } finally {
       setIsLoading(false);
     }
@@ -129,15 +78,12 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
     }
     
     try {
-      // In a real app, this would be an API call
-      // await apiClient.delete(`/api/study-groups/${id}`);
-      
-      // For now, just remove from local state
+      await apiClient.delete(`/api/study-groups/${id}`);
       setGroups(groups.filter(g => g.id !== id));
       toast.success('Study group deleted successfully');
     } catch (err: any) {
       console.error('Error deleting study group:', err);
-      toast.error(err.response?.data?.message || 'Failed to delete study group');
+      toast.error(err.response?.data?.error || err.response?.data?.message || 'Failed to delete study group');
     }
   };
 
@@ -147,46 +93,25 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
     
     try {
       if (editingId) {
-        // Update existing group (in a real app)
-        // const response = await apiClient.put(`/api/study-groups/${editingId}`, {
-        //   name: groupName,
-        //   description: groupDescription,
-        //   course: groupCourse
-        // });
-        
-        // For now, update local state
-        setGroups(groups.map(g => 
-          g.id === editingId ? { 
-            ...g, 
-            name: groupName,
-            description: groupDescription,
-            course: groupCourse,
-            updatedAt: new Date().toISOString()
-          } : g
-        ));
-        
-        toast.success('Study group updated successfully');
-      } else {
-        // Create new group (in a real app)
-        // const response = await apiClient.post('/api/study-groups', {
-        //   name: groupName,
-        //   description: groupDescription,
-        //   course: groupCourse
-        // });
-        
-        // For now, add to local state with mock data
-        const newGroup: StudyGroup = {
-          id: Math.random().toString(36).substring(2, 9),
+        const response = await apiClient.put<StudyGroup>(`/api/study-groups/${editingId}`, {
           name: groupName,
           description: groupDescription,
-          course: groupCourse,
-          members: 1,
-          isAdmin: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        };
-        
-        setGroups([...groups, newGroup]);
+          course: groupCourse
+        });
+
+        setGroups(groups.map(g =>
+          g.id === editingId ? response.data : g
+        ));
+
+        toast.success('Study group updated successfully');
+      } else {
+        const response = await apiClient.post<StudyGroup>('/api/study-groups', {
+          name: groupName,
+          description: groupDescription,
+          course: groupCourse
+        });
+
+        setGroups([...groups, response.data]);
         toast.success('Study group created successfully');
       }
       
@@ -198,7 +123,7 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
       setGroupCourse('');
     } catch (err: any) {
       console.error('Error saving study group:', err);
-      toast.error(err.response?.data?.message || 'Failed to save study group');
+      toast.error(err.response?.data?.error || err.response?.data?.message || 'Failed to save study group');
     } finally {
       setIsSaving(false);
     }
@@ -253,6 +178,12 @@ const StudyGroups: React.FC<StudyGroupsProps> = ({ user, onCreateGroup }) => {
           </button>
         )}
       </div>
+
+      {error && (
+        <div className="bg-red-900/20 text-red-400 p-4 rounded-md mb-4">
+          <p>{error}</p>
+        </div>
+      )}
 
       {/* Group Creation/Edit Form */}
       {showForm && (

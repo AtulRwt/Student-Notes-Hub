@@ -19,6 +19,40 @@ tagsRouter.get('/', async (_req: Request, res: Response) => {
   }
 });
 
+// Get popular tags sorted by note count
+tagsRouter.get('/popular', async (req: Request, res: Response) => {
+  try {
+    const parsedLimit = parseInt(req.query.limit as string, 10);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 50) : 6;
+
+    const tags = await prisma.tag.findMany({
+      include: {
+        _count: {
+          select: {
+            notes: true
+          }
+        }
+      },
+      orderBy: [
+        { notes: { _count: 'desc' } },
+        { name: 'asc' }
+      ],
+      take: limit
+    });
+
+    res.json(
+      tags.map((tag) => ({
+        id: tag.id,
+        name: tag.name,
+        count: tag._count.notes
+      }))
+    );
+  } catch (error) {
+    console.error('Get popular tags error:', error);
+    res.status(500).json({ error: 'Failed to get popular tags' });
+  }
+});
+
 // Get notes by tag
 tagsRouter.get('/:tagId/notes', async (req: Request, res: Response) => {
   try {

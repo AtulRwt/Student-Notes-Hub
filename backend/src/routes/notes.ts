@@ -492,6 +492,54 @@ notesRouter.get('/', async (req: Request, res: Response) => {
   }
 });
 
+// Get trending notes sorted by favorites + comments count
+notesRouter.get('/trending', async (req: Request, res: Response) => {
+  try {
+    const parsedLimit = parseInt(req.query.limit as string, 10);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 50) : 5;
+
+    const notes = await prisma.note.findMany({
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            profileImage: true
+          }
+        },
+        tags: {
+          include: {
+            tag: true
+          }
+        },
+        _count: {
+          select: {
+            favorites: true,
+            comments: true
+          }
+        }
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    });
+
+    const trendingNotes = notes
+      .sort((a, b) => {
+        const aScore = (a._count?.favorites || 0) + (a._count?.comments || 0);
+        const bScore = (b._count?.favorites || 0) + (b._count?.comments || 0);
+        if (bScore !== aScore) return bScore - aScore;
+        return b.createdAt.getTime() - a.createdAt.getTime();
+      })
+      .slice(0, limit);
+
+    res.json(trendingNotes);
+  } catch (error) {
+    console.error('Get trending notes error:', error);
+    res.status(500).json({ error: 'Failed to get trending notes' });
+  }
+});
+
 // Get a single note by ID
 notesRouter.get('/:id', async (req: Request, res: Response) => {
   try {

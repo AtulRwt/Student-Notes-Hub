@@ -14,6 +14,8 @@ import { settingsRouter } from './routes/settings';
 import { chatRouter } from './routes/chat';
 import uploadRouter from './routes/upload';
 import { onboardingRouter } from './routes/onboarding';
+import { studyGroupsRouter } from './routes/studyGroups';
+import { collectionsRouter } from './routes/collections';
 import { initializeSocket } from './services/socket';
 
 // Load environment variables
@@ -51,6 +53,8 @@ app.use('/api/settings', settingsRouter);
 app.use('/api/chat', chatRouter);
 app.use('/api/upload', uploadRouter);
 app.use('/api/onboarding', onboardingRouter);
+app.use('/api/study-groups', studyGroupsRouter);
+app.use('/api/collections', collectionsRouter);
 
 // Static files - use absolute paths to ensure consistency
 const uploadsPath = path.resolve(path.join(__dirname, '../uploads'));

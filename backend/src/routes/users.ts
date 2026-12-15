@@ -1,8 +1,21 @@
 import express, { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import { prisma } from '../index';
 import { auth } from '../middleware/auth';
 
 export const usersRouter = express.Router();
+
+const getOptionalUserId = (req: Request): string | null => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+    const token = authHeader.split(' ')[1];
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default-secret') as { id?: string };
+    return decoded?.id || null;
+  } catch {
+    return null;
+  }
+};
 
 // Follow a user
 usersRouter.post('/follow/:userId', auth, async (req: Request, res: Response) => {
@@ -209,6 +222,127 @@ usersRouter.get('/:userId/following', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Get following error:', error);
     res.status(500).json({ error: 'Failed to get following users' });
+  }
+});
+
+// Get user's study groups
+usersRouter.get('/:userId/study-groups', async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+    const viewerId = getOptionalUserId(req);
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true }
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const groups = await prisma.studyGroup.findMany({
+      where: {
+        OR: [
+          { createdById: userId },
+          { members: { some: { userId } } }
+        ]
+      },
+      include: {
+        members: {
+          select: {
+            userId: true,
+            role: true
+          }
+        },
+        _count: {
+          select: {
+            members: true
+          }
+        }
+      },
+      orderBy: { updatedAt: 'desc' }
+    });
+
+    const formatted = groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      description: group.description || '',
+      members: group._count.members,
+      isAdmin: viewerId
+        ? group.createdById === viewerId ||
+          group.members.some((m) => m.userId === viewerId && m.role === 'admin')
+        : false,
+      course: group.course || undefined,
+      createdAt: group.createdAt,
+      updatedAt: group.updatedAt
+    }));
+
+    res.status(200).json(formatted);
+  } catch (error) {
+    console.error('Get user study groups error:', error);
+    res.status(500).json({ error: 'Failed to get user study groups' });
+  }
+});
+
+// Get user's collections
+usersRouter.get('/:userId/collections', async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+    const viewerId = getOptionalUserId(req);
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true }
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const collections = await prisma.collection.findMany({
+      where: viewerId === userId ? { userId } : { userId, isPublic: true },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true
+          }
+        },
+        notes: {
+          include: {
+            note: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    profileImage: true
+                  }
+                },
+                tags: {
+                  include: {
+                    tag: true
+                  }
+                },
+                _count: {
+                  select: {
+                    favorites: true,
+                    comments: true
+                  }
+                }
+              }
+            }
+          },
+          orderBy: { addedAt: 'desc' }
+        }
+      },
+      orderBy: { updatedAt: 'desc' }
+    });
+
+    res.status(200).json(collections);
+  } catch (error) {
+    console.error('Get user collections error:', error);
+    res.status(500).json({ error: 'Failed to get user collections' });
   }
 });
 

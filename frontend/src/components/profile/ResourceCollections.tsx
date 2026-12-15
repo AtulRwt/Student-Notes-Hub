@@ -40,11 +40,11 @@ const ResourceCollections: React.FC<ResourceCollectionsProps> = ({ user, onCreat
     setError(null);
     
     try {
-      const response = await apiClient.get(`/api/users/${user.id}/collections`);
-      setCollections(response.data || []);
+      const response = await apiClient.get<Collection[]>(`/api/users/${user.id}/collections`);
+      setCollections(Array.isArray(response.data) ? response.data : []);
     } catch (err: any) {
       console.error('Error fetching collections:', err);
-      setError(err.response?.data?.message || 'Failed to load collections');
+      setError(err.response?.data?.error || err.response?.data?.message || 'Failed to load collections');
       setCollections([]);
     } finally {
       setIsLoading(false);
@@ -78,7 +78,7 @@ const ResourceCollections: React.FC<ResourceCollectionsProps> = ({ user, onCreat
       setCollections(collections.filter(c => c.id !== id));
     } catch (err: any) {
       console.error('Error deleting collection:', err);
-      toast.error(err.response?.data?.message || 'Failed to delete collection');
+      toast.error(err.response?.data?.error || err.response?.data?.message || 'Failed to delete collection');
     }
   };
 
@@ -120,7 +120,7 @@ const ResourceCollections: React.FC<ResourceCollectionsProps> = ({ user, onCreat
       setIsPublic(false);
     } catch (err: any) {
       console.error('Error saving collection:', err);
-      toast.error(err.response?.data?.message || 'Failed to save collection');
+      toast.error(err.response?.data?.error || err.response?.data?.message || 'Failed to save collection');
     } finally {
       setIsSaving(false);
     }

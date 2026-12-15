@@ -208,6 +208,13 @@ export const initializeSocket = (server: HTTPServer) => {
         const { messageId, emoji, action } = data; // action: 'add' or 'remove'
 
         if (action === 'add') {
+          // Enforce a single reaction per user per message (replace any existing one)
+          await prisma.messageReaction.deleteMany({
+            where: {
+              messageId,
+              userId
+            }
+          });
           await prisma.messageReaction.create({
             data: {
               messageId,

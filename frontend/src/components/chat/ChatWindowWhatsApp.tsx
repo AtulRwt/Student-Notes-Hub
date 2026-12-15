@@ -7,7 +7,7 @@ import Avatar from '../shared/Avatar';
 import EmojiPicker from './EmojiPicker';
 import ChatSettings from './ChatSettings';
 import ForwardMessageModal from './ForwardMessageModal';
-import { FaArrowLeft, FaPaperPlane, FaSmile, FaPaperclip, FaArrowDown, FaSearch, FaCog, FaTimes, FaImage } from 'react-icons/fa';
+import { FaArrowLeft, FaPaperPlane, FaSmile, FaPaperclip, FaArrowDown, FaSearch, FaCog, FaTimes, FaComments } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
 import { format, isToday, isYesterday, isSameDay } from 'date-fns';
 
@@ -40,19 +40,37 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
-  const typingTimeoutRef = useRef<NodeJS.Timeout>();
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
 
   // Load messages when chat opens
   useEffect(() => {
     if (chat.id) {
       fetchMessages(chat.id);
+      setReplyingTo(null);
+      setSearchQuery('');
+      setShowSearch(false);
+      setShowEmojiPicker(false);
     }
   }, [chat.id]);
+
+  // Close emoji picker on outside click
+  useEffect(() => {
+    if (!showEmojiPicker) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (emojiPickerRef.current && !emojiPickerRef.current.contains(e.target as Node)) {
+        setShowEmojiPicker(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showEmojiPicker]);
 
   // Auto-resize textarea
   const adjustTextareaHeight = () => {
@@ -68,19 +86,29 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
     messagesEndRef.current?.scrollIntoView({ behavior });
   };
 
+  // Scroll to a specific message (for reply jump)
+  const handleScrollToMessage = (messageId: string) => {
+    const el = document.getElementById(`message-${messageId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightedMessageId(messageId);
+      setTimeout(() => setHighlightedMessageId(null), 1500);
+    }
+  };
+
   // Check if should show scroll button
   const handleScroll = () => {
     const container = messagesContainerRef.current;
     if (container) {
       const { scrollTop, scrollHeight, clientHeight } = container;
-      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 120;
       setShowScrollButton(!isNearBottom);
     }
   };
 
   // Scroll to bottom when messages change
   useEffect(() => {
-    const timeout = setTimeout(() => scrollToBottom('auto'), 100);
+    const timeout = setTimeout(() => scrollToBottom('auto'), 80);
     return () => clearTimeout(timeout);
   }, [messages.length]);
 
@@ -101,7 +129,6 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
     setMessageInput(value);
     adjustTextareaHeight();
 
-    // Typing indicator
     if (value.trim() && !isTyping) {
       setIsTyping(true);
       startTyping(chat.id);
@@ -122,7 +149,6 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
 
     if (!messageInput.trim() && !selectedFile) return;
 
-    // If there's a file, upload it first
     let fileUrl = undefined;
     let fileName = undefined;
     let fileType = undefined;
@@ -174,13 +200,11 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
       clearTimeout(typingTimeoutRef.current);
     }
 
-    // Reset textarea height
     if (inputRef.current) {
       inputRef.current.style.height = 'auto';
     }
 
-    // Scroll to bottom after sending
-    setTimeout(() => scrollToBottom('auto'), 100);
+    setTimeout(() => scrollToBottom('smooth'), 80);
   };
 
   const handleEmojiSelect = (emoji: string) => {
@@ -193,7 +217,6 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Check file size (max 10MB)
     if (file.size > 10 * 1024 * 1024) {
       toast.error('File size must be less than 10MB');
       return;
@@ -201,11 +224,10 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
 
     setSelectedFile(file);
 
-    // Create preview for images
     if (file.type.startsWith('image/')) {
       const reader = new FileReader();
-      reader.onload = (e) => {
-        setFilePreview(e.target?.result as string);
+      reader.onload = (ev) => {
+        setFilePreview(ev.target?.result as string);
       };
       reader.readAsDataURL(file);
     } else {
@@ -226,7 +248,6 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
     if (chat.type === 'group') {
       return chat.name || 'Group Chat';
     }
-
     const otherMember = chat.otherMembers?.[0];
     return otherMember?.name || 'Unknown User';
   };
@@ -235,17 +256,14 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
     if (chat.type === 'group') {
       return undefined;
     }
-
     const otherMember = chat.otherMembers?.[0];
     return otherMember?.profileImage;
   };
 
   const getOnlineStatus = () => {
     if (chat.type === 'group') return null;
-
     const otherMember = chat.otherMembers?.[0];
     if (!otherMember) return null;
-
     return onlineUsers.has(otherMember.id);
   };
 
@@ -253,70 +271,64 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
     if (!user) return false;
     const typing = typingStatus[chat.id];
     if (!typing) return false;
-
     return Object.entries(typing).some(
-      ([userId, isTyping]) => userId !== user.id && isTyping
+      ([userId, typingActive]) => userId !== user.id && typingActive
     );
   };
 
   const getDateSeparator = (date: string) => {
     const messageDate = new Date(date);
-    if (isToday(messageDate)) {
-      return 'Today';
-    } else if (isYesterday(messageDate)) {
-      return 'Yesterday';
-    } else {
-      return format(messageDate, 'MMMM d, yyyy');
-    }
+    if (isToday(messageDate)) return 'Today';
+    if (isYesterday(messageDate)) return 'Yesterday';
+    return format(messageDate, 'MMMM d, yyyy');
   };
 
-  const shouldShowDateSeparator = (currentMsg: any, previousMsg: any) => {
+  const shouldShowDateSeparator = (currentMsg: Message, previousMsg?: Message) => {
     if (!previousMsg) return true;
-    const currentDate = new Date(currentMsg.createdAt);
-    const previousDate = new Date(previousMsg.createdAt);
-    return !isSameDay(currentDate, previousDate);
+    return !isSameDay(new Date(currentMsg.createdAt), new Date(previousMsg.createdAt));
   };
 
   const filteredMessages = searchQuery
     ? messages.filter(msg =>
-      msg.content?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      msg.sender?.name.toLowerCase().includes(searchQuery.toLowerCase())
-    )
+        msg.content?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        msg.sender?.name.toLowerCase().includes(searchQuery.toLowerCase())
+      )
     : messages;
 
   const isOnline = getOnlineStatus();
   const otherUserTyping = isOtherUserTyping();
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col relative min-w-0 min-h-0 overflow-hidden">
       {/* Chat Header */}
-      <div className="flex-shrink-0 px-6 py-4 border-b border-white/5 backdrop-blur-xl bg-gradient-to-r from-dark/80 to-dark-lighter/80">
-        <div className="flex items-center gap-4">
+      <div className="flex-shrink-0 px-4 sm:px-6 py-3 border-b border-white/10 backdrop-blur-xl bg-dark/60">
+        <div className="flex items-center gap-3">
           {onBack && (
             <button
               onClick={onBack}
               className="p-2 hover:bg-white/10 rounded-xl transition-all duration-200 text-light hover:text-blue-400"
+              aria-label="Back to conversations"
             >
-              <FaArrowLeft size={18} />
+              <FaArrowLeft size={16} />
             </button>
           )}
 
-          <div className="relative">
-            <div className={`${isOnline ? 'ring-2 ring-green-500/50 ring-offset-2 ring-offset-dark' : ''} rounded-full transition-all duration-200`}>
-              <Avatar
-                src={getChatAvatar()}
-                alt={getChatName()}
-                size="md"
-              />
-            </div>
+          <div className="relative flex-shrink-0">
+            <Avatar
+              src={getChatAvatar()}
+              alt={getChatName()}
+              size="md"
+            />
             {isOnline && (
-              <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-dark shadow-lg" />
+              <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-dark" />
             )}
           </div>
 
           <div className="flex-1 min-w-0 cursor-pointer group" onClick={() => setShowSettings(true)}>
-            <h2 className="font-semibold text-light truncate group-hover:text-blue-400 transition-colors">{getChatName()}</h2>
-            <p className="text-xs text-accent">
+            <h2 className="text-base font-semibold text-light truncate group-hover:text-blue-400 transition-colors mb-0">
+              {getChatName()}
+            </h2>
+            <p className="text-xs text-accent leading-tight">
               {otherUserTyping ? (
                 <span className="text-blue-400 font-medium animate-pulse">typing...</span>
               ) : isOnline !== null ? (
@@ -327,21 +339,26 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <button
-              onClick={() => setShowSearch(!showSearch)}
-              className="p-2.5 text-light hover:text-blue-400 transition-all duration-200 rounded-xl hover:bg-white/10"
+              onClick={() => {
+                setShowSearch(prev => !prev);
+                if (showSearch) setSearchQuery('');
+              }}
+              className={`p-2 transition-all duration-200 rounded-xl hover:bg-white/10 ${
+                showSearch ? 'text-blue-400 bg-white/10' : 'text-light hover:text-blue-400'
+              }`}
               title="Search messages"
             >
-              <FaSearch size={16} />
+              <FaSearch size={15} />
             </button>
 
             <button
               onClick={() => setShowSettings(true)}
-              className="p-2.5 text-light hover:text-blue-400 transition-all duration-200 rounded-xl hover:bg-white/10"
+              className="p-2 text-light hover:text-blue-400 transition-all duration-200 rounded-xl hover:bg-white/10"
               title="Chat settings"
             >
-              <FaCog size={16} />
+              <FaCog size={15} />
             </button>
           </div>
         </div>
@@ -365,20 +382,36 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
 
       {/* Search Bar */}
       {showSearch && (
-        <div className="flex-shrink-0 px-6 py-3 border-b border-white/5 bg-dark-light/30 backdrop-blur-sm animate-fadeIn">
-          <div className="relative">
-            <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-accent" size={14} />
+        <div className="flex-shrink-0 px-4 sm:px-6 py-2.5 border-b border-white/10 bg-dark/40 backdrop-blur-sm">
+          <div className="relative flex items-center">
+            <FaSearch className="absolute left-3.5 text-accent pointer-events-none" size={13} />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setSearchQuery('');
+                  setShowSearch(false);
+                }
+              }}
               placeholder="Search in conversation..."
-              className="w-full bg-white/5 border border-white/10 focus:border-blue-500/50 rounded-xl pl-10 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-light text-sm placeholder-accent transition-all duration-200"
+              className="w-full bg-white/5 border border-white/10 focus:border-blue-500/50 rounded-xl pl-9 pr-9 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-light text-sm placeholder-accent transition-all duration-200"
               autoFocus
             />
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setShowSearch(false);
+              }}
+              className="absolute right-2.5 p-1 text-accent hover:text-light rounded-lg hover:bg-white/10 transition-colors"
+              title="Close search"
+            >
+              <FaTimes size={12} />
+            </button>
           </div>
           {searchQuery && (
-            <p className="text-xs text-accent mt-2">
+            <p className="text-[11px] text-accent mt-1.5">
               {filteredMessages.length} message{filteredMessages.length !== 1 ? 's' : ''} found
             </p>
           )}
@@ -389,43 +422,45 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
       <div
         ref={messagesContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-6 py-4 space-y-3 custom-scrollbar"
+        className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 custom-scrollbar"
         style={{
           backgroundImage: 'radial-gradient(circle at 2px 2px, rgba(255, 255, 255, 0.03) 1px, transparent 0)',
-          backgroundSize: '32px 32px'
+          backgroundSize: '28px 28px'
         }}
       >
         {filteredMessages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center gap-4">
-            <div className="relative">
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full blur-2xl opacity-20 animate-pulse" />
-              <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-blue-600/10 to-purple-600/10 border border-blue-500/20 flex items-center justify-center backdrop-blur-xl">
-                <FaArrowDown className="text-4xl text-blue-400" />
-              </div>
+          <div className="h-full flex flex-col items-center justify-center gap-3">
+            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-600/15 to-purple-600/15 border border-blue-500/25 flex items-center justify-center">
+              <FaComments className="text-2xl text-blue-400" />
             </div>
             <div className="text-center">
-              <p className="text-lg font-semibold text-light mb-2">
+              <p className="text-base font-semibold text-light mb-1">
                 {searchQuery ? 'No messages found' : 'No messages yet'}
               </p>
-              <p className="text-sm text-accent max-w-xs">
+              <p className="text-xs text-accent max-w-xs">
                 {searchQuery
                   ? 'Try searching with different keywords'
-                  : 'Start the conversation by sending a message below'}
+                  : 'Say hello to start the conversation'}
               </p>
             </div>
           </div>
         ) : (
-          <>
+          <div className="max-w-4xl mx-auto w-full flex flex-col">
             {filteredMessages.map((message, index) => {
+              const previousMsg = filteredMessages[index - 1];
               const isOwn = message.senderId === user?.id;
-              const showAvatar = index === 0 || filteredMessages[index - 1].senderId !== message.senderId;
-              const showDateSeparator = shouldShowDateSeparator(message, filteredMessages[index - 1]);
+              const showDateSeparator = shouldShowDateSeparator(message, previousMsg);
+              const isSameSender = Boolean(previousMsg && previousMsg.senderId === message.senderId && !showDateSeparator);
+              const showAvatar = !isSameSender;
 
               return (
-                <div key={message.id}>
+                <div
+                  key={message.id}
+                  className={index === 0 ? '' : isSameSender ? 'mt-1' : 'mt-3.5'}
+                >
                   {showDateSeparator && (
-                    <div className="flex items-center justify-center my-6">
-                      <div className="bg-white/5 backdrop-blur-sm px-4 py-1.5 rounded-full text-xs text-accent border border-white/10 shadow-lg">
+                    <div className="flex items-center justify-center my-4">
+                      <div className="bg-white/5 backdrop-blur-sm px-3.5 py-1 rounded-full text-[11px] text-accent border border-white/10 shadow-sm">
                         {getDateSeparator(message.createdAt)}
                       </div>
                     </div>
@@ -434,14 +469,32 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
                     message={message}
                     isOwn={isOwn}
                     showAvatar={showAvatar}
+                    isGroupChat={chat.type === 'group'}
+                    isHighlighted={highlightedMessageId === message.id}
                     onReply={handleReply}
                     onForward={handleForward}
+                    onScrollToMessage={handleScrollToMessage}
                   />
                 </div>
               );
             })}
+
+            {/* Live Typing Bubble */}
+            {otherUserTyping && (
+              <div className="flex items-end gap-2 mt-3.5">
+                <div className="w-8 flex-shrink-0">
+                  <Avatar src={getChatAvatar()} alt={getChatName()} size="sm" />
+                </div>
+                <div className="glass-light border border-white/10 rounded-2xl rounded-bl-sm px-4 py-2.5 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                </div>
+              </div>
+            )}
+
             <div ref={messagesEndRef} />
-          </>
+          </div>
         )}
       </div>
 
@@ -449,29 +502,31 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
       {showScrollButton && (
         <button
           onClick={() => scrollToBottom('smooth')}
-          className="absolute bottom-32 right-8 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white p-3 rounded-full shadow-2xl transition-all duration-300 hover:scale-110 animate-fadeIn z-10 ring-4 ring-blue-500/20"
+          className="absolute bottom-24 right-5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white p-2.5 rounded-full shadow-xl transition-all duration-200 hover:scale-110 z-10 ring-2 ring-blue-500/30"
+          title="Scroll to latest messages"
         >
-          <FaArrowDown />
+          <FaArrowDown size={14} />
         </button>
       )}
 
       {/* Reply Preview */}
       {replyingTo && (
-        <div className="flex-shrink-0 px-6 py-3 border-t border-white/5 bg-gradient-to-r from-blue-600/10 to-purple-600/10 backdrop-blur-sm animate-fadeIn">
-          <div className="flex items-center gap-3">
+        <div className="flex-shrink-0 px-4 sm:px-6 py-2.5 border-t border-white/10 bg-blue-600/10 backdrop-blur-sm">
+          <div className="max-w-4xl mx-auto flex items-center gap-3">
             <div className="flex-1 min-w-0 border-l-4 border-blue-500 pl-3">
-              <p className="text-xs text-blue-400 font-semibold mb-1">
+              <p className="text-xs text-blue-400 font-semibold mb-0.5">
                 Replying to {replyingTo.sender?.name || 'User'}
               </p>
-              <p className="text-sm text-light truncate">
+              <p className="text-xs text-light truncate">
                 {replyingTo.content || 'Attachment'}
               </p>
             </div>
             <button
               onClick={() => setReplyingTo(null)}
-              className="p-2 hover:bg-white/10 rounded-lg transition-all duration-200 text-accent hover:text-light"
+              className="p-1.5 hover:bg-white/10 rounded-lg transition-colors text-accent hover:text-light"
+              title="Cancel reply"
             >
-              <FaTimes />
+              <FaTimes size={13} />
             </button>
           </div>
         </div>
@@ -479,49 +534,41 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
 
       {/* File Preview */}
       {selectedFile && (
-        <div className="flex-shrink-0 px-6 py-4 border-t border-white/5 bg-gradient-to-r from-blue-600/10 to-purple-600/10 backdrop-blur-sm animate-fadeIn">
-          <div className="flex items-center gap-3 p-3 bg-white/5 rounded-xl border border-blue-500/20">
+        <div className="flex-shrink-0 px-4 sm:px-6 py-3 border-t border-white/10 bg-blue-600/10 backdrop-blur-sm">
+          <div className="max-w-4xl mx-auto flex items-center gap-3 p-2.5 bg-white/5 rounded-xl border border-blue-500/20">
             {filePreview ? (
-              <div className="relative w-16 h-16 flex-shrink-0 rounded-lg overflow-hidden">
-                <img
-                  src={filePreview}
-                  alt="Preview"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+              <div className="relative w-12 h-12 flex-shrink-0 rounded-lg overflow-hidden">
+                <img src={filePreview} alt="Preview" className="w-full h-full object-cover" />
               </div>
             ) : (
-              <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-purple-600 rounded-lg flex items-center justify-center flex-shrink-0 shadow-lg">
-                <FaPaperclip className="text-white text-xl" />
+              <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-purple-600 rounded-lg flex items-center justify-center flex-shrink-0">
+                <FaPaperclip className="text-white text-base" />
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-light truncate mb-1">{selectedFile.name}</p>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-blue-400 font-medium">
-                  {(selectedFile.size / 1024).toFixed(2)} KB
-                </span>
-                <span className="text-xs text-accent">• Ready to send</span>
-              </div>
+              <p className="text-xs font-semibold text-light truncate mb-0.5">{selectedFile.name}</p>
+              <span className="text-[11px] text-blue-400">
+                {(selectedFile.size / 1024).toFixed(1)} KB • Ready to send
+              </span>
             </div>
             <button
               onClick={() => {
                 setSelectedFile(null);
                 setFilePreview(null);
               }}
-              className="p-2 hover:bg-red-500/20 rounded-lg transition-all duration-200 group"
+              className="p-1.5 hover:bg-red-500/20 rounded-lg transition-colors group"
               title="Remove file"
             >
-              <FaTimes className="text-accent group-hover:text-red-400" />
+              <FaTimes className="text-accent group-hover:text-red-400" size={13} />
             </button>
           </div>
         </div>
       )}
 
-      {/* Message Input */}
-      <div className="flex-shrink-0 px-6 py-4 border-t border-white/5 backdrop-blur-xl bg-gradient-to-r from-dark/80 to-dark-lighter/80">
-        <form onSubmit={handleSendMessage} className="flex items-end gap-3">
-          <div className="relative">
+      {/* Message Composer */}
+      <div className="flex-shrink-0 px-4 sm:px-6 py-3 border-t border-white/10 backdrop-blur-xl bg-dark/60">
+        <form onSubmit={handleSendMessage} className="max-w-4xl mx-auto flex items-end gap-2">
+          <div className="relative" ref={emojiPickerRef}>
             {showEmojiPicker && (
               <EmojiPicker
                 onEmojiSelect={handleEmojiSelect}
@@ -530,10 +577,13 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
             )}
             <button
               type="button"
-              onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-              className="p-3 text-accent hover:text-blue-400 hover:bg-white/10 rounded-xl transition-all duration-200"
+              onClick={() => setShowEmojiPicker(prev => !prev)}
+              className={`p-2.5 rounded-xl transition-colors ${
+                showEmojiPicker ? 'text-blue-400 bg-white/10' : 'text-accent hover:text-blue-400 hover:bg-white/10'
+              }`}
+              title="Insert emoji"
             >
-              <FaSmile size={20} />
+              <FaSmile size={18} />
             </button>
           </div>
 
@@ -548,12 +598,13 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="p-3 text-accent hover:text-blue-400 hover:bg-white/10 rounded-xl transition-all duration-200"
+            className="p-2.5 text-accent hover:text-blue-400 hover:bg-white/10 rounded-xl transition-colors"
+            title="Attach file"
           >
-            <FaPaperclip size={20} />
+            <FaPaperclip size={18} />
           </button>
 
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <textarea
               ref={inputRef}
               value={messageInput}
@@ -562,13 +613,16 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
                   handleSendMessage(e);
+                } else if (e.key === 'Escape') {
+                  if (replyingTo) setReplyingTo(null);
+                  if (showEmojiPicker) setShowEmojiPicker(false);
                 }
               }}
               placeholder="Type a message..."
-              className="w-full bg-white/5 hover:bg-white/10 focus:bg-white/10 border border-white/10 focus:border-blue-500/50 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500/20 resize-none text-light placeholder-accent transition-all duration-200"
+              className="w-full bg-white/5 hover:bg-white/10 focus:bg-white/10 border border-white/10 focus:border-blue-500/50 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 resize-none text-light placeholder-accent transition-all duration-200"
               rows={1}
               style={{
-                minHeight: '48px',
+                minHeight: '42px',
                 maxHeight: '128px'
               }}
             />
@@ -577,13 +631,14 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
           <button
             type="submit"
             disabled={!messageInput.trim() && !selectedFile}
-            className="p-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:from-gray-600 disabled:to-gray-700 disabled:cursor-not-allowed text-white rounded-xl transition-all duration-200 hover:shadow-lg disabled:opacity-50"
+            className="p-2.5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:from-gray-600 disabled:to-gray-700 disabled:cursor-not-allowed text-white rounded-xl transition-all duration-200 hover:shadow-lg disabled:opacity-40 flex-shrink-0"
+            title="Send message"
           >
-            <FaPaperPlane size={18} />
+            <FaPaperPlane size={16} />
           </button>
         </form>
 
-        <p className="text-[10px] text-accent mt-2 text-center">
+        <p className="hidden sm:block text-[10px] text-accent/80 mt-1.5 text-center">
           Press Enter to send • Shift+Enter for new line
         </p>
       </div>

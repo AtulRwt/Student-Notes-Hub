@@ -260,22 +260,8 @@ export const notesAPI = {
   // Get trending notes
   getTrendingNotes: async (): Promise<Note[]> => {
     try {
-      // In a real app, this would be a dedicated endpoint
-      // For now, we'll use the existing endpoint and sort on the client
-      const response = await api.get<{
-        results: Note[];
-        totalCount: number;
-        searchPerformed: boolean;
-      }>('/notes');
-
-      // Sort by number of favorites and comments
-      return response.data.results
-        .sort((a, b) => {
-          const aScore = (a._count?.favorites || 0) + (a._count?.comments || 0);
-          const bScore = (b._count?.favorites || 0) + (b._count?.comments || 0);
-          return bScore - aScore;
-        })
-        .slice(0, 5);
+      const response = await api.get<Note[]>('/notes/trending');
+      return response.data;
     } catch (error) {
       console.error('Error fetching trending notes:', error);
       return [];
@@ -285,35 +271,10 @@ export const notesAPI = {
   // Get popular topics
   getPopularTopics: async (): Promise<{ id: string; name: string; count: number }[]> => {
     try {
-      // In a real app, this would be a dedicated endpoint
-      // For now, we'll use the existing tags endpoint and calculate frequency
-      const response = await api.get<{
-        results: Note[];
-        totalCount: number;
-        searchPerformed: boolean;
-      }>('/notes');
-      const notes = response.data.results;
-
-      // Count tag occurrences
-      const tagCounts: Record<string, { id: string; name: string; count: number }> = {};
-
-      notes.forEach(note => {
-        note.tags.forEach(tagRelation => {
-          const { tag } = tagRelation;
-          if (tagCounts[tag.id]) {
-            tagCounts[tag.id].count += 1;
-          } else {
-            tagCounts[tag.id] = { id: tag.id, name: tag.name, count: 1 };
-          }
-        });
-      });
-
-      // Convert to array and sort by count
-      return Object.values(tagCounts)
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 6);
+      const response = await api.get<{ id: string; name: string; count: number }[]>('/tags/popular');
+      return response.data;
     } catch (error) {
-      console.error('Error calculating popular topics:', error);
+      console.error('Error fetching popular topics:', error);
       return [];
     }
   },
@@ -321,38 +282,19 @@ export const notesAPI = {
   // Get suggested users
   getSuggestedUsers: async (): Promise<{ id: string; name: string; profileImage: string | null; subject: string }[]> => {
     try {
-      // In a real app, this would be a dedicated endpoint
-      // For now, we'll extract users from notes
       const response = await api.get<{
-        results: Note[];
-        totalCount: number;
-        searchPerformed: boolean;
-      }>('/notes');
-      const notes = response.data.results;
+        id: string;
+        name: string;
+        profileImage: string | null;
+        bio?: string | null;
+      }[]>('/users/suggestions', { params: { limit: 3 } });
 
-      // Find unique users who have contributed
-      const userMap = new Map();
-
-      notes.forEach(note => {
-        if (!userMap.has(note.user.id)) {
-          // Find a subject from their tags
-          const subject = note.tags.length > 0
-            ? note.tags[0].tag.name
-            : note.course?.name || 'Academic Content';
-
-          userMap.set(note.user.id, {
-            id: note.user.id,
-            name: note.user.name,
-            profileImage: note.user.profileImage || null,
-            subject
-          });
-        }
-      });
-
-      // Convert to array, randomize, and take top 3
-      return Array.from(userMap.values())
-        .sort(() => 0.5 - Math.random())
-        .slice(0, 3);
+      return response.data.map(user => ({
+        id: user.id,
+        name: user.name,
+        profileImage: user.profileImage || null,
+        subject: user.bio || 'Academic Content'
+      }));
     } catch (error) {
       console.error('Error finding suggested users:', error);
       return [];
