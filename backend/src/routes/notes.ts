@@ -889,6 +889,12 @@ notesRouter.get('/:id/summarize', auth, async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Note not found' });
     }
 
+    // Load the user's name to personalize the summary
+    const requestingUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true },
+    });
+
     // Check if user already has a summary for this note
     const existingSummary = await prisma.noteSummary.findUnique({
       where: {
@@ -912,7 +918,7 @@ notesRouter.get('/:id/summarize', auth, async (req: Request, res: Response) => {
       if (note.fileUrl.startsWith('http://') || note.fileUrl.startsWith('https://')) {
         try {
           console.log(`Generating summary for remote file URL: ${note.fileUrl}`);
-          summary = await geminiService.summarizeFile(note.fileUrl);
+          summary = await geminiService.summarizeFile(note.fileUrl, { name: requestingUser?.name });
         } catch (err) {
           console.warn(`Remote file summarization failed for ${note.fileUrl}:`, err);
           usedFallback = true;
@@ -928,7 +934,7 @@ notesRouter.get('/:id/summarize', auth, async (req: Request, res: Response) => {
           if (fs.existsSync(filePath)) {
             try {
               console.log(`Generating summary for local file: ${filePath}`);
-              summary = await geminiService.summarizeFile(filePath);
+              summary = await geminiService.summarizeFile(filePath, { name: requestingUser?.name });
             } catch (err) {
               console.warn(`Local file summarization failed:`, err);
               usedFallback = true;
@@ -949,7 +955,7 @@ notesRouter.get('/:id/summarize', auth, async (req: Request, res: Response) => {
     if (usedFallback || !summary || summary.includes('Summary unavailable')) {
       console.log(`Generating summary from note metadata (Title: "${note.title}")`);
       const contextText = `Note Title: ${note.title}\n\nNote Description: ${note.description || 'No description provided.'}`;
-      summary = await geminiService.summarizeText(contextText);
+      summary = await geminiService.summarizeText(contextText, { name: requestingUser?.name });
     }
 
     // Store the summary in the database as user-specific (upsert to handle re-generation)

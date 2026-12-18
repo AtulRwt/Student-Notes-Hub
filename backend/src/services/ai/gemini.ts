@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
@@ -135,7 +135,7 @@ export class GeminiService {
    * For supported types (PDF, images, text), passes the file data inline.
    * For unsupported types (PPTX, DOCX, etc.), uses text extraction + summarization.
    */
-  async summarizeFileUrl(fileUrl: string): Promise<string> {
+  async summarizeFileUrl(fileUrl: string, userContext?: { name?: string; major?: string }): Promise<string> {
     if (!this.apiKeyValid) {
       return 'Summary unavailable (Gemini API key not configured).';
     }
@@ -158,7 +158,7 @@ export class GeminiService {
                 mimeType: fetched.mimeType || geminiMime,
               },
             },
-            'Please provide a comprehensive academic summary of this document. Include: key topics covered, main concepts, important points, and any notable conclusions. Format as clear bullet points.',
+            `${this.buildPersonalization(userContext)}Please provide a comprehensive academic summary of this document. Include: key topics covered, main concepts, important points, and any notable conclusions. Format as clear bullet points.`,
           ]);
           const text = result.response?.text?.()?.trim();
           if (text) {
@@ -172,13 +172,14 @@ export class GeminiService {
       console.log(`Falling back to local text extraction for: ${fileUrl}`);
       const text = await this.extractTextFromFile(fileUrl);
       if (text && text.trim().length > 30) {
-        return await this.summarizeText(text);
+        return await this.summarizeText(text, userContext);
       }
 
       // ── Strategy 3: Summarize from filename/context only ──
       const fileName = fileUrl.split('/').pop()?.split('?')[0] || 'Unknown file';
       return await this.summarizeText(
-        `Document file: "${fileName}". The file content could not be extracted. Please provide a brief note that the summary could not be generated for this file type.`
+        `Document file: "${fileName}". The file content could not be extracted. Please provide a brief note that the summary could not be generated for this file type.`,
+        userContext
       );
     } catch (error) {
       console.error('Error in summarizeFileUrl:', error);
@@ -190,11 +191,12 @@ export class GeminiService {
   // Public Methods
   // ─────────────────────────────────────────────────────────────────────────
 
-  async summarizeText(text: string): Promise<string> {
+  async summarizeText(text: string, userContext?: { name?: string; major?: string }): Promise<string> {
     try {
       if (!this.apiKeyValid) return this.generateFallbackSummary(text);
 
-      const prompt = `Summarize the following academic content into clear key points and main ideas:\n\n${text}`;
+      const personalization = this.buildPersonalization(userContext);
+      const prompt = `${personalization}Summarize the following academic content into clear key points and main ideas:\n\n${text}`;
       const model = genAI.getGenerativeModel({ model: MODEL_NAME });
       const result = await model.generateContent(prompt);
       return result.response?.text?.()?.trim() || this.generateFallbackSummary(text);
@@ -214,18 +216,42 @@ Document Name: ${fileName}
 Document Content (first 3000 chars):
 ${text.substring(0, 3000)}
 
-Return ONLY a valid JSON object:
-{
-  "title": "concise title (50 chars max)",
-  "description": "2-3 sentence description",
-  "suggestedTags": ["tag1", "tag2", "tag3"],
-  "detectedSemester": "Sem X or null",
-  "confidence": "high|medium|low"
-}`;
+- title: concise title (50 chars max)
+- description: 2-3 sentence description
+- suggestedTags: 3-5 relevant academic tags
+- detectedSemester: "Sem X" if determinable, otherwise null
+- confidence: overall confidence in the extraction`;
 
       const model = genAI.getGenerativeModel({ model: MODEL_NAME });
-      const result = await model.generateContent(prompt);
+      // Structured output: force Gemini to return valid JSON matching our schema,
+      // eliminating fragile regex parsing.
+      const result = await model.generateContent({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: SchemaType.OBJECT,
+            properties: {
+              title: { type: SchemaType.STRING },
+              description: { type: SchemaType.STRING },
+              suggestedTags: {
+                type: SchemaType.ARRAY,
+                items: { type: SchemaType.STRING },
+              },
+              detectedSemester: { type: SchemaType.STRING, nullable: true },
+              confidence: {
+                type: SchemaType.STRING,
+                format: 'enum',
+                enum: ['high', 'medium', 'low'],
+              },
+            },
+            required: ['title', 'description', 'suggestedTags', 'confidence'],
+          },
+        },
+      });
       const response = result.response?.text?.() || '';
+      // Gemini returns JSON directly with responseMimeType; strip any stray
+      // markdown fences or surrounding text just in case.
       const jsonMatch = response.match(/\{[\s\S]*\}/);
 
       if (jsonMatch) {
@@ -235,7 +261,7 @@ Return ONLY a valid JSON object:
           description: metadata.description || 'No description available',
           suggestedTags: Array.isArray(metadata.suggestedTags) ? metadata.suggestedTags : [],
           detectedSemester: metadata.detectedSemester || undefined,
-          confidence: metadata.confidence || 'medium',
+          confidence: ['high', 'medium', 'low'].includes(metadata.confidence) ? metadata.confidence : 'medium',
         };
       }
       return this.generateFallbackMetadata(text, fileName);
@@ -298,15 +324,15 @@ Return ONLY a valid JSON object:
   }
 
   /** Legacy method — kept for backward compatibility */
-  async summarizeFile(filePath: string): Promise<string> {
+  async summarizeFile(filePath: string, userContext?: { name?: string; major?: string }): Promise<string> {
     try {
       // If it's a URL, use the smarter URL-based summarizer
       if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
-        return await this.summarizeFileUrl(filePath);
+        return await this.summarizeFileUrl(filePath, userContext);
       }
       // For local files, extract text first
       const text = await this.extractTextFromFile(filePath);
-      return await this.summarizeText(text);
+      return await this.summarizeText(text, userContext);
     } catch (error) {
       console.error('Error summarizing file:', error);
       return 'Summary unavailable (file could not be processed).';
@@ -337,6 +363,19 @@ Return ONLY a valid JSON object:
       console.error('Error extracting Word doc:', error);
       throw error;
     }
+  }
+
+  /**
+   * Build a short instruction prefix that tailors output to the requesting user.
+   * Returns an empty string when no user context is available.
+   */
+  private buildPersonalization(userContext?: { name?: string; major?: string }): string {
+    if (!userContext) return '';
+    const bits: string[] = [];
+    if (userContext.name) bits.push(userContext.name);
+    if (userContext.major) bits.push(`${userContext.major} student`);
+    if (bits.length === 0) return '';
+    return `You are preparing this for ${bits.join(', ')}. Make it concise and easy to study from, matching their background:\n\n`;
   }
 
   // ─────────────────────────────────────────────────────────────────────────

@@ -5,6 +5,28 @@
 @layer base {
   body {
     @apply bg-dark text-light;
+    font-family: 'Public Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Form controls and code elements do not inherit font-family from body;
+     set them explicitly so *every* on-screen text uses the UI face. */
+  input, select, textarea, button, optgroup, option,
+  code, pre, kbd, samp {
+    font-family: inherit;
+  }
+
+  /* The new warm identity is the default; legacy pages still render via
+     their own tokens. Typography reflects the study-sheet editorial feel. */
+  .font-display {
+    font-family: 'Source Serif 4', Georgia, serif;
+    letter-spacing: -0.01em;
+  }
+
+  /* Hairline rule used to divide sections like a printed study sheet. */
+  .rule {
+    height: 1px;
+    background: linear-gradient(to right, var(--rule-from, #3B352B), transparent);
   }
   
   h1 {

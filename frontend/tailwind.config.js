@@ -6,7 +6,38 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        display: ['"Source Serif 4"', 'Georgia', 'serif'],
+        sans: ['"Public Sans"', 'system-ui', 'sans-serif'],
+      },
       colors: {
+        // Warm "library at dusk" identity tokens
+        ink: {
+          DEFAULT: '#191713',
+          light: '#211E18',
+          lighter: '#29251D',
+        },
+        line: {
+          DEFAULT: '#3B352B',
+          faint: '#2C2821',
+        },
+        paper: {
+          DEFAULT: '#EDE6DA',
+          dim: '#A89F91',
+          bright: '#F6F1E7',
+        },
+        indigo: {
+          DEFAULT: '#7F8BE8',
+          light: '#9AA4F0',
+          dark: '#5D68C9',
+          faint: 'rgba(127, 139, 232, 0.14)',
+        },
+        gold: {
+          DEFAULT: '#D4B26A',
+          light: '#E2C88C',
+          dark: '#B8944E',
+          faint: 'rgba(212, 178, 106, 0.14)',
+        },
         primary: {
           50: '#f5f5f5',
           100: '#e6e6e6',

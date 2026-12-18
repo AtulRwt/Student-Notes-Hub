@@ -5,37 +5,36 @@ const Footer = () => {
   const currentYear = new Date().getFullYear();
   
   return (
-    <footer className="glass-light border-t border-blue-800/20 mt-8 py-6">
+    <footer className="border-t border-line mt-8 py-8 bg-ink">
       <div className="container mx-auto px-4">
-        <div className="flex flex-col md:flex-row justify-between items-center">
-          <div className="mb-4 md:mb-0">
-            <p className="gradient-text text-lg font-semibold">
-              &copy; {currentYear} Student Notes & Resource Sharing Hub
+        <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+          <div className="text-center md:text-left">
+            <p className="font-display font-semibold text-paper text-lg">
+              &copy; {currentYear} Student Notes Hub
             </p>
-            <p className="text-xs text-blue-400/70 mt-1">
-              Share knowledge, collaborate, and succeed together
+            <p className="text-sm text-paperdim mt-1">
+              Share knowledge, collaborate, and succeed together.
             </p>
           </div>
-          
-          <div className="flex flex-col md:flex-row items-center space-y-3 md:space-y-0 md:space-x-4">
+
+          <div className="flex items-center gap-4">
             <Link
               to="/feedback"
-              className="flex items-center px-4 py-2 rounded-md bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 hover:text-blue-300 transition-colors border border-blue-500/30"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-line text-paper hover:border-gold hover:text-gold transition-colors"
             >
-              <FaCommentAlt className="mr-2" /> 
-              <span className="font-medium">Send Feedback</span>
+              <FaCommentAlt className="text-sm" />
+              <span className="font-medium text-sm">Send feedback</span>
             </Link>
-            
-            <div className="gradient-border p-2 rounded-full flex justify-center items-center bg-dark">
-              <a
-                href="https://github.com/AtulRwt/Student-Notes-Hub"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-400 hover:text-blue-300 transition-colors"
-              >
-                <FaGithub className="w-6 h-6" />
-              </a>
-            </div>
+
+            <a
+              href="https://github.com/AtulRwt/Student-Notes-Hub"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-paperdim hover:text-gold transition-colors p-1"
+              aria-label="GitHub"
+            >
+              <FaGithub className="w-6 h-6" />
+            </a>
           </div>
         </div>
       </div>
