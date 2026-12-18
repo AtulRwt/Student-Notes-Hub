@@ -7,6 +7,7 @@ import { useTagsStore } from '../store/tagsStore';
 import { useAnalyticsStore } from '../store/analyticsStore';
 import UserEngagementChart from '../components/dashboard/UserEngagementChart';
 import OnlineUsersCounter from '../components/dashboard/OnlineUsersCounter';
+import DotsSphere from '../components/ui/DotsSphere';
 
 const HomePage = () => {
   const { isAuthenticated, user } = useAuthStore();
@@ -86,6 +87,7 @@ const HomePage = () => {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
 
         {/* ── Hero: editorial, left-aligned, single orchestrated reveal ── */}
+        <div className="relative">
         <section className={`max-w-3xl transition-opacity duration-700 ease-out ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
           <p className="text-sm text-gold mb-4 flex items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-gold"></span>
@@ -137,6 +139,19 @@ const HomePage = () => {
             ))}
           </div>
         </section>
+
+        {/* ── Interactive dot sphere fills the empty right side ── */}
+        <div className="hidden lg:block absolute top-1/2 -translate-y-1/2 right-0 w-[46%] h-[460px]">
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(closest-side, rgba(127, 139, 232, 0.12), transparent 70%)',
+            }}
+          />
+          <DotsSphere className="absolute inset-0 w-full h-full touch-none cursor-crosshair" />
+        </div>
+        </div>
 
         {/* ── How it works: a true sequence, so numbering earns its place ── */}
         <section className="mt-24 lg:mt-32">

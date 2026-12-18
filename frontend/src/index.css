@@ -5,7 +5,7 @@
 @layer base {
   body {
     @apply bg-dark text-light;
-    font-family: 'Public Sans', system-ui, sans-serif;
+    font-family: 'Inter', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -19,8 +19,8 @@
   /* The new warm identity is the default; legacy pages still render via
      their own tokens. Typography reflects the study-sheet editorial feel. */
   .font-display {
-    font-family: 'Source Serif 4', Georgia, serif;
-    letter-spacing: -0.01em;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    letter-spacing: -0.015em;
   }
 
   /* Hairline rule used to divide sections like a printed study sheet. */
