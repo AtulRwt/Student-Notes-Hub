@@ -31,7 +31,7 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
     let height = 0;
 
     // Evenly distributed points on a unit sphere (Fibonacci lattice).
-    const COUNT = 360;
+    const COUNT = 230;
     const points: Point3D[] = [];
     for (let i = 0; i < COUNT; i++) {
       const y = 1 - ((i + 0.5) / COUNT) * 2;
@@ -44,6 +44,10 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
     let rotation = 0;
     let tilt = 0.45;
     let raf = 0;
+
+    // Per-dot spring state (position + velocity) driving a damped oscillator,
+    // so dots overshoot and wobble organically instead of easing rigidly.
+    const springs = points.map(() => ({ x: 0, y: 0, vx: 0, vy: 0, s: 0 }));
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -65,8 +69,8 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
       mouse.y = -9999;
     };
 
-    const INFLUENCE = 130;
-    const PULL = 26;
+    const INFLUENCE = 140;
+    const PULL = 16;
 
     const draw = () => {
       raf = requestAnimationFrame(draw);
@@ -82,11 +86,11 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
 
       const cx = width / 2;
       const cy = height / 2;
-      const scale = Math.min(width, height) * 0.3;
+      const scale = Math.min(width, height) * 0.48;
 
-      const projected: { sx: number; sy: number; depth: number }[] = [];
+      const projected: { sx: number; sy: number; depth: number; idx: number }[] = [];
 
-      for (const p of points) {
+      points.forEach((p, i) => {
         // Rotate around Y, then tilt around X.
         const x1 = p.x * cosR - p.z * sinR;
         const z1 = p.x * sinR + p.z * cosR;
@@ -97,8 +101,9 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
           sx: cx + x1 * scale,
           sy: cy + y2 * scale,
           depth: (z2 + 1) / 2, // 0 = far, 1 = near
+          idx: i,
         });
-      }
+      });
 
       // Painter's algorithm: draw back dots first.
       projected.sort((a, b) => a.depth - b.depth);
@@ -115,14 +120,29 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
           const inv = dMouse || 1;
           dx = ((pt.sx - mouse.x) / inv) * PULL * e;
           dy = ((pt.sy - mouse.y) / inv) * PULL * e;
-          sizeBoost = e * 1.8;
+          sizeBoost = e * 1.6;
         }
 
-        const x = pt.sx + dx;
-        const y = pt.sy + dy;
+        // Underdamped spring toward the cursor target. Each dot rings with
+        // its own slightly varied stiffness so the sphere feels wobbly and
+        // jelly-like rather than moving as one rigid blob.
+        const sp = springs[pt.idx];
+        const stiff = 0.08 + (pt.idx % 5) * 0.004;
+        const damp = 0.88;
+
+        sp.vx += (dx - sp.x) * stiff;
+        sp.vy += (dy - sp.y) * stiff;
+        sp.vx *= damp;
+        sp.vy *= damp;
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.s += (sizeBoost - sp.s) * 0.07;
+
+        const x = pt.sx + sp.x;
+        const y = pt.sy + sp.y;
 
         const alphaBase = 0.25 + pt.depth * 0.75;
-        const r = (1.1 + pt.depth * 1.7) * (1 + sizeBoost * 0.4);
+        const r = (1.1 + pt.depth * 1.7) * (1 + sp.s * 0.4);
 
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);

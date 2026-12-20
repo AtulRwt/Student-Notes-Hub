@@ -141,7 +141,7 @@ const HomePage = () => {
         </section>
 
         {/* ── Interactive dot sphere fills the empty right side ── */}
-        <div className="hidden lg:block absolute top-1/2 -translate-y-1/2 right-0 w-[46%] h-[460px]">
+        <div className="hidden lg:block absolute top-1/2 -translate-y-1/2 right-0 w-[45%] h-[600px]">
           <div
             className="absolute inset-0"
             style={{
