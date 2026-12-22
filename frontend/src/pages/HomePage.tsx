@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { FaUpload, FaSearch, FaTag, FaBook, FaComments, FaLink } from 'react-icons/fa';
+import { FaUpload, FaSearch, FaTag, FaBook, FaComments, FaLink, FaArrowRight, FaCheck } from 'react-icons/fa';
 import { useAuthStore } from '../store/authStore';
 import { useEffect, useState } from 'react';
 import { useNotesStore } from '../store/notesStore';
@@ -83,92 +83,79 @@ const HomePage = () => {
   ];
 
   return (
-    <div className="w-full">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
+    <div className="w-full overflow-hidden">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-20">
 
-        {/* ── Hero: editorial, left-aligned, single orchestrated reveal ── */}
-        <div className="relative">
-        <section className={`max-w-3xl transition-opacity duration-700 ease-out ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
-          <p className="text-sm text-gold mb-4 flex items-center gap-2">
-            <span className="inline-block h-2 w-2 rounded-full bg-gold"></span>
-            For students, by students
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold text-paper leading-[1.08] mb-6">
-            Every course, one shared shelf of notes.
-          </h1>
-          <p className="text-lg text-paperdim max-w-xl leading-relaxed mb-8">
-            A calm place to upload, find, and learn from your classmates' best study material —
-            organized by subject, searched by tag, and ready whenever exam season hits.
-          </p>
+        {/* ── Hero ── */}
+        <div className="relative min-h-[650px] flex items-center">
+          <div className="pointer-events-none absolute -left-32 -top-24 h-72 w-72 rounded-full bg-indigo/10 blur-3xl" />
+          <div className="pointer-events-none absolute right-0 top-0 h-96 w-96 rounded-full bg-gold/10 blur-3xl" />
+          <section className={`relative z-10 max-w-2xl transition-all duration-700 ease-out ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.2em] text-gold">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-gold shadow-[0_0_10px_rgba(212,178,106,0.8)]" />
+              For students, by students
+            </p>
+            <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-tight text-paper sm:text-6xl lg:text-7xl">
+              Your best notes deserve a <span className="bg-gradient-to-r from-gold-light via-paper to-indigo-light bg-clip-text text-transparent">better home.</span>
+            </h1>
+            <p className="mt-7 max-w-xl text-lg leading-relaxed text-paperdim sm:text-xl">
+              A calm, organized place to share what you know, discover what you need, and learn alongside your classmates.
+            </p>
 
-          <div className="flex flex-col sm:flex-row gap-3 mb-12">
-            <Link
-              to="/notes"
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-indigo px-6 py-3 font-medium text-ink hover:bg-indigo-light transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo"
-            >
-              <FaSearch className="text-sm" /> Browse notes
-            </Link>
-            {isAuthenticated ? (
-              <Link
-                to="/notes/create"
-                className="inline-flex items-center justify-center gap-2 rounded-md border border-line px-6 py-3 font-medium text-paper hover:border-gold hover:text-gold transition-colors"
-              >
-                <FaUpload className="text-sm" /> Upload a note
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+              <Link to="/notes" className="group inline-flex items-center justify-center gap-2 rounded-lg bg-indigo px-6 py-3.5 font-medium text-ink shadow-[0_10px_30px_rgba(127,139,232,0.2)] transition-all hover:-translate-y-0.5 hover:bg-indigo-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo">
+                <FaSearch className="text-sm" /> Browse notes <FaArrowRight className="text-xs transition-transform group-hover:translate-x-1" />
               </Link>
-            ) : (
-              <Link
-                to="/register"
-                className="inline-flex items-center justify-center gap-2 rounded-md border border-line px-6 py-3 font-medium text-paper hover:border-gold hover:text-gold transition-colors"
-              >
-                Create an account
-              </Link>
-            )}
+              {isAuthenticated ? (
+                <Link to="/notes/create" className="inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-ink-light/50 px-6 py-3.5 font-medium text-paper transition-all hover:-translate-y-0.5 hover:border-gold hover:text-gold">
+                  <FaUpload className="text-sm" /> Upload a note
+                </Link>
+              ) : (
+                <Link to="/register" className="inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-ink-light/50 px-6 py-3.5 font-medium text-paper transition-all hover:-translate-y-0.5 hover:border-gold hover:text-gold">
+                  Create an account <FaArrowRight className="text-xs" />
+                </Link>
+              )}
+            </div>
+
+            <div className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-paperdim">
+              {['No clutter', 'Built for collaboration', 'Always free to browse'].map(item => (
+                <span key={item} className="inline-flex items-center gap-2"><FaCheck className="text-xs text-gold" /> {item}</span>
+              ))}
+            </div>
+          </section>
+
+          {/* ── Interactive dot sphere ── */}
+          <div className="pointer-events-none absolute -right-24 top-1/2 hidden h-[680px] w-[58%] -translate-y-1/2 lg:block">
+            <div className="absolute inset-0" style={{ background: 'radial-gradient(closest-side at 50% 46%, rgba(127, 139, 232, 0.18), rgba(212, 178, 106, 0.08) 55%, transparent 78%)' }} />
+            <DotsSphere className="pointer-events-auto absolute inset-0 h-full w-full touch-none cursor-crosshair" />
+            <div className="absolute bottom-20 right-10 rounded-xl border border-line/80 bg-ink/80 px-4 py-3 shadow-2xl backdrop-blur-md">
+              <p className="text-[10px] uppercase tracking-[0.18em] text-paperdim">The shared shelf</p>
+              <p className="mt-1 font-display text-sm text-paper">Knowledge feels better together.</p>
+            </div>
           </div>
 
-          {/* Stats as a ruled ledger */}
-          <div className="grid grid-cols-3 gap-6 max-w-md pt-6 border-t border-line">
+          {/* Stats strip */}
+          <div className="absolute bottom-0 left-0 grid w-full max-w-lg grid-cols-3 divide-x divide-line border-y border-line py-5">
             {[
               { value: stats.resources, label: 'Shared resources' },
               { value: stats.users, label: 'Active students' },
               { value: stats.subjects, label: 'Subject areas' }
-            ].map(s => (
-              <div key={s.label}>
-                <div className="font-display text-3xl sm:text-4xl font-semibold text-gold tabular-nums">{s.value}</div>
-                <div className="text-xs sm:text-sm text-paperdim mt-1">{s.label}</div>
-              </div>
-            ))}
+            ].map(s => <div key={s.label} className="px-4 first:pl-0"><div className="font-display text-2xl font-semibold text-gold tabular-nums sm:text-3xl">{s.value}</div><div className="mt-1 text-xs text-paperdim">{s.label}</div></div>)}
           </div>
-        </section>
-
-        {/* ── Interactive dot sphere fills the empty right side ── */}
-        <div className="hidden lg:block absolute top-1/2 -translate-y-1/2 right-0 w-[45%] h-[600px]">
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(closest-side, rgba(127, 139, 232, 0.12), transparent 70%)',
-            }}
-          />
-          <DotsSphere className="absolute inset-0 w-full h-full touch-none cursor-crosshair" />
-        </div>
         </div>
 
         {/* ── How it works: a true sequence, so numbering earns its place ── */}
         <section className="mt-24 lg:mt-32">
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-paper mb-4">How it works</h2>
-          <div className="rule mb-10 max-w-xs"></div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+          <div className="mb-10 flex items-end justify-between gap-6">
+            <div><p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-gold">A simpler workflow</p><h2 className="font-display text-3xl font-semibold text-paper sm:text-4xl">How it works</h2></div>
+            <div className="rule mb-2 hidden w-1/3 sm:block" />
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {steps.map((step, i) => (
-              <div key={step.title}>
-                <div className="flex items-center gap-4 mb-4">
-                  <span className="font-display text-4xl font-semibold text-gold/80 tabular-nums">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <step.icon className="text-2xl text-indigo" />
-                </div>
-                <h3 className="font-display text-xl font-semibold text-paper mb-2">{step.title}</h3>
-                <p className="text-paperdim leading-relaxed">{step.body}</p>
+              <div key={step.title} className="group rounded-2xl border border-line/80 bg-ink-light/50 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-gold/50 hover:bg-ink-light">
+                <div className="mb-10 flex items-center justify-between"><span className="font-display text-4xl font-semibold text-gold/80 tabular-nums">{String(i + 1).padStart(2, '0')}</span><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo/10 text-indigo transition-colors group-hover:bg-indigo group-hover:text-ink"><step.icon className="text-lg" /></span></div>
+                <h3 className="mb-2 font-display text-xl font-semibold text-paper">{step.title}</h3>
+                <p className="leading-relaxed text-paperdim">{step.body}</p>
               </div>
             ))}
           </div>
@@ -176,47 +163,22 @@ const HomePage = () => {
 
         {/* ── Benefits ── */}
         <section className="mt-24 lg:mt-32">
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-paper mb-4">Why students use it</h2>
-          <div className="rule mb-10 max-w-xs"></div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {benefits.map(b => (
-              <div key={b.title} className="border border-line rounded-lg p-6 bg-ink-light transition-colors hover:border-gold/60">
-                <b.icon className="text-2xl text-gold mb-4" />
-                <h3 className="font-semibold text-paper mb-2">{b.title}</h3>
-                <p className="text-sm text-paperdim leading-relaxed">{b.body}</p>
-              </div>
-            ))}
+          <div className="mb-10 flex items-end justify-between gap-6"><div><p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-indigo-light">Made for the whole cohort</p><h2 className="font-display text-3xl font-semibold text-paper sm:text-4xl">Why students use it</h2></div><div className="rule mb-2 hidden w-1/3 sm:block" /></div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {benefits.map(b => <div key={b.title} className="rounded-2xl border border-line/80 bg-ink-light/40 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-indigo/60 hover:bg-ink-light"><b.icon className="mb-10 text-2xl text-gold" /><h3 className="mb-2 font-display text-lg font-semibold text-paper">{b.title}</h3><p className="text-sm leading-relaxed text-paperdim">{b.body}</p></div>)}
           </div>
         </section>
 
         {/* ── Platform analytics (real data) ── */}
         <section className="mt-24 lg:mt-32">
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-paper mb-4">Platform in motion</h2>
-          <div className="rule mb-10 max-w-xs"></div>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 border border-line rounded-lg p-6 bg-ink-light">
-              <UserEngagementChart />
-            </div>
-            <div className="border border-line rounded-lg p-6 bg-ink-light">
-              <OnlineUsersCounter />
-            </div>
-          </div>
+          <div className="mb-10 flex items-end justify-between gap-6"><div><p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-gold">Growing together</p><h2 className="font-display text-3xl font-semibold text-paper sm:text-4xl">Platform in motion</h2></div><div className="rule mb-2 hidden w-1/3 sm:block" /></div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3"><div className="rounded-2xl border border-line/80 bg-ink-light p-6 lg:col-span-2"><UserEngagementChart /></div><div className="rounded-2xl border border-line/80 bg-ink-light p-6"><OnlineUsersCounter /></div></div>
         </section>
 
         {/* ── CTA ── */}
-        <section className="mt-24 lg:mt-32 border-t border-line pt-14 pb-6 text-center">
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-paper mb-4">Ready when you are</h2>
-          <p className="text-paperdim max-w-xl mx-auto mb-8 leading-relaxed">
-            Join the cohort sharing and learning from each other's notes. Upload your first one,
-            or start browsing what's already on the shelf.
-          </p>
-          <Link
-            to={isAuthenticated ? '/notes/create' : '/register'}
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-indigo px-8 py-3 font-medium text-ink hover:bg-indigo-light transition-colors"
-          >
-            {isAuthenticated ? 'Upload your first note' : 'Create an account'}
-          </Link>
+        <section className="relative mt-24 overflow-hidden rounded-3xl border border-line/80 bg-gradient-to-br from-ink-light via-ink-light to-indigo/10 px-6 py-16 text-center sm:px-10 lg:mt-32">
+          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-gold/10 blur-3xl" />
+          <div className="relative"><p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-gold">Your next study session starts here</p><h2 className="font-display text-3xl font-semibold text-paper sm:text-4xl">Ready when you are</h2><p className="mx-auto mb-8 mt-4 max-w-xl leading-relaxed text-paperdim">Join the cohort sharing and learning from each other's notes. Upload your first one, or start browsing what's already on the shelf.</p><Link to={isAuthenticated ? '/notes/create' : '/register'} className="group inline-flex items-center justify-center gap-2 rounded-lg bg-indigo px-8 py-3.5 font-medium text-ink shadow-[0_10px_30px_rgba(127,139,232,0.2)] transition-all hover:-translate-y-0.5 hover:bg-indigo-light">{isAuthenticated ? 'Upload your first note' : 'Create an account'} <FaArrowRight className="text-xs transition-transform group-hover:translate-x-1" /></Link></div>
         </section>
 
         {/* ── FAQ ── */}
