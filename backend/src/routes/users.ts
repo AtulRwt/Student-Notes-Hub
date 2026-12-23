@@ -1,21 +1,9 @@
 import express, { Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import { prisma } from '../index';
 import { auth } from '../middleware/auth';
+import { getOptionalUserId } from '../utils/jwt';
 
 export const usersRouter = express.Router();
-
-const getOptionalUserId = (req: Request): string | null => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default-secret') as { id?: string };
-    return decoded?.id || null;
-  } catch {
-    return null;
-  }
-};
 
 // Follow a user
 usersRouter.post('/follow/:userId', auth, async (req: Request, res: Response) => {
@@ -761,7 +749,8 @@ usersRouter.get('/relationship/:userId', auth, async (req: Request, res: Respons
 usersRouter.get('/:userId', async (req: Request, res: Response) => {
   try {
     const { userId } = req.params;
-    
+    const viewerId = getOptionalUserId(req);
+
     // Find user by ID, excluding password
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -789,7 +778,12 @@ usersRouter.get('/:userId', async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    res.status(200).json(user);
+    const responseData = { ...user };
+    if (viewerId !== userId) {
+      delete (responseData as { email?: string }).email;
+    }
+
+    res.status(200).json(responseData);
   } catch (error) {
     console.error('Get user profile error:', error);
     res.status(500).json({ error: 'Failed to get user profile' });

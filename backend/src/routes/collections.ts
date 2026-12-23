@@ -1,8 +1,8 @@
 import express, { Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { auth } from '../middleware/auth';
 import { prisma } from '../index';
+import { getOptionalUserId } from '../utils/jwt';
 
 export const collectionsRouter = express.Router();
 
@@ -54,24 +54,6 @@ const collectionInclude = {
     },
   },
 };
-
-function getOptionalUserId(req: Request): string | null {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-
-  try {
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || 'default-secret'
-    ) as { id?: string };
-    return decoded.id ?? null;
-  } catch {
-    return null;
-  }
-}
 
 async function findOwnedCollection(id: string, userId: string, res: Response) {
   const collection = await prisma.collection.findUnique({

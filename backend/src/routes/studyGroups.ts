@@ -1,8 +1,9 @@
 import express, { Request, Response } from 'express';
 import { z } from 'zod';
-import jwt from 'jsonwebtoken';
 import { prisma } from '../index';
 import { auth } from '../middleware/auth';
+import { getOptionalUserId } from '../utils/jwt';
+import { isSafeHttpUrl } from '../utils/urlValidation';
 
 export const studyGroupsRouter = express.Router();
 
@@ -26,30 +27,20 @@ const createSessionSchema = z.object({
   title: z.string().trim().min(1, 'Session title is required').max(150, 'Title is too long'),
   description: z.string().trim().max(1000, 'Description is too long').optional(),
   scheduledAt: z.string().trim().min(1, 'scheduledAt is required'),
-  meetingUrl: z.string().trim().max(500, 'Meeting URL is too long').optional(),
+  meetingUrl: z
+    .string()
+    .trim()
+    .max(500, 'Meeting URL is too long')
+    .refine((val) => val === '' || isSafeHttpUrl(val), {
+      message: 'Meeting URL must use http:// or https://',
+    })
+    .optional(),
   location: z.string().trim().max(200, 'Location is too long').optional(),
 });
 
 const updateMemberRoleSchema = z.object({
   role: z.enum(['admin', 'member']),
 });
-
-function getOptionalUserId(req: Request): string | null {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return null;
-    }
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || 'default-secret'
-    ) as { id?: string };
-    return decoded?.id ?? null;
-  } catch {
-    return null;
-  }
-}
 
 async function getGroupWithMembership(groupId: string, userId: string) {
   const group = await prisma.studyGroup.findUnique({

@@ -1,10 +1,12 @@
 import express from 'express';
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
 import { prisma } from '../index';
 import { z } from 'zod';
 import multer from 'multer';
 import { auth } from '../middleware/auth';
+import { authRateLimiter } from '../middleware/rateLimit';
+import { extractBearerToken, signToken, verifyToken } from '../utils/jwt';
+import { isSafeHttpUrl } from '../utils/urlValidation';
 import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import cloudinary from '../config/cloudinary';
 import { OAuth2Client } from 'google-auth-library';
@@ -32,7 +34,7 @@ const profileUpload = multer({
 // Validation schemas
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(6),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
   name: z.string().min(2)
 });
 
@@ -46,7 +48,7 @@ const googleAuthSchema = z.object({
 });
 
 // Register a new user
-authRouter.post('/register', async (req, res) => {
+authRouter.post('/register', authRateLimiter, async (req, res) => {
   try {
     // Validate input
     const validInput = registerSchema.safeParse(req.body);
@@ -78,11 +80,11 @@ authRouter.post('/register', async (req, res) => {
     });
 
     // Generate JWT token
-    const token = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET || 'default-secret',
-      { expiresIn: '7d' }
-    );
+    const token = signToken({
+      id: user.id,
+      email: user.email,
+      role: (user as { role?: string }).role ?? 'user'
+    });
 
     // Return user info and token (exclude password)
     const { password: _, ...userWithoutPassword } = user;
@@ -98,7 +100,7 @@ authRouter.post('/register', async (req, res) => {
 });
 
 // Login
-authRouter.post('/login', async (req, res) => {
+authRouter.post('/login', authRateLimiter, async (req, res) => {
   try {
     // Validate input
     const validInput = loginSchema.safeParse(req.body);
@@ -130,11 +132,11 @@ authRouter.post('/login', async (req, res) => {
     }
 
     // Generate JWT token
-    const token = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET || 'default-secret',
-      { expiresIn: '7d' }
-    );
+    const token = signToken({
+      id: user.id,
+      email: user.email,
+      role: (user as { role?: string }).role ?? 'user'
+    });
 
     // Return user info and token (exclude password)
     const { password: _, ...userWithoutPassword } = user;
@@ -213,11 +215,11 @@ authRouter.post('/google', async (req, res) => {
       });
     }
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET || 'default-secret',
-      { expiresIn: '7d' }
-    );
+    const token = signToken({
+      id: user.id,
+      email: user.email,
+      role: (user as { role?: string }).role ?? 'user'
+    });
 
     const { password: _, ...userWithoutPassword } = user;
     res.json({
@@ -234,15 +236,13 @@ authRouter.post('/google', async (req, res) => {
 authRouter.get('/me', async (req, res) => {
   try {
     // Get auth header
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    const token = extractBearerToken(req.headers.authorization);
+    if (!token) {
       return res.status(401).json({ error: 'No token provided' });
     }
 
-    const token = authHeader.split(' ')[1];
-
     // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default-secret') as { id: string };
+    const decoded = verifyToken(token);
 
     // Get user
     const user = await prisma.user.findUnique({
@@ -290,12 +290,38 @@ authRouter.put('/profile', auth, profileUpload.single('profileImage'), async (re
       }
     }
 
-    if (socialLinks) {
-      try {
-        updateData.socialLinks = JSON.parse(socialLinks);
-      } catch (error) {
-        console.error('Error parsing socialLinks:', error);
+    if (socialLinks !== undefined && socialLinks !== '') {
+      let parsedSocialLinks: unknown;
+      if (typeof socialLinks === 'string') {
+        try {
+          parsedSocialLinks = JSON.parse(socialLinks);
+        } catch {
+          return res.status(400).json({ error: 'Invalid socialLinks JSON' });
+        }
+      } else {
+        parsedSocialLinks = socialLinks;
       }
+
+      if (
+        !parsedSocialLinks ||
+        typeof parsedSocialLinks !== 'object' ||
+        Array.isArray(parsedSocialLinks)
+      ) {
+        return res.status(400).json({ error: 'socialLinks must be an object' });
+      }
+
+      for (const [key, value] of Object.entries(parsedSocialLinks as Record<string, unknown>)) {
+        if (value === undefined || value === null || value === '') {
+          continue;
+        }
+        if (typeof value !== 'string' || !isSafeHttpUrl(value)) {
+          return res.status(400).json({
+            error: `Invalid URL for socialLinks.${key}: must use http:// or https://`
+          });
+        }
+      }
+
+      updateData.socialLinks = parsedSocialLinks;
     }
 
     // Add profile image if uploaded via Cloudinary

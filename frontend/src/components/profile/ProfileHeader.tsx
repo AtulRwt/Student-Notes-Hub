@@ -7,7 +7,7 @@ import { useNetworkStore } from '../../store/networkStore';
 interface ProfileHeaderProps {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   bio: string | null | undefined;
   profileImage: string | null | undefined;
   isCurrentUser: boolean;
@@ -53,7 +53,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         
         <div className="flex-1 text-center md:text-left">
           <h1 className="text-2xl md:text-3xl font-bold mb-1">{name}</h1>
-          <p className="text-accent text-sm mb-3">{email}</p>
+          {email && <p className="text-accent text-sm mb-3">{email}</p>}
           
           {bio && (
             <p className="mb-4 text-sm md:text-base">{bio}</p>

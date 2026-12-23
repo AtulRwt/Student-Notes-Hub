@@ -1,45 +1,40 @@
-/* eslint-disable */
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
 import { prisma } from '../index';
-
-interface JwtPayload {
-  id: string;
-  email: string;
-}
+import { extractBearerToken, verifyToken } from '../utils/jwt';
 
 // Extend Express Request to include the user property
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       user?: {
         id: string;
         email: string;
+        role: string;
       };
     }
   }
 }
 
+function getAdminEmailAllowlist(): string[] {
+  return (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 export const auth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    // Get auth header
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    const token = extractBearerToken(req.headers.authorization);
+    if (!token) {
       res.status(401).json({ error: 'No token provided' });
       return;
     }
 
-    const token = authHeader.split(' ')[1];
+    const decoded = verifyToken(token);
 
-    // Verify token
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || 'default-secret'
-    ) as JwtPayload;
-
-    // Check if user exists
     const user = await prisma.user.findUnique({
-      where: { id: decoded.id }
+      where: { id: decoded.id },
     });
 
     if (!user) {
@@ -47,19 +42,38 @@ export const auth = async (req: Request, res: Response, next: NextFunction): Pro
       return;
     }
 
-    // Add user to request
+    const adminEmails = getAdminEmailAllowlist();
+    const dbRole = (user as { role?: string }).role;
+    const isAdmin =
+      dbRole === 'admin' || adminEmails.includes(user.email.toLowerCase());
+
     req.user = {
-      id: decoded.id,
-      email: decoded.email
+      id: user.id,
+      email: user.email,
+      role: isAdmin ? 'admin' : 'user',
     };
 
     next();
   } catch (error) {
-    if ((error as any)?.name === 'TokenExpiredError') {
+    if ((error as { name?: string })?.name === 'TokenExpiredError') {
       res.status(401).json({ error: 'token_expired' });
       return;
     }
     console.error('Auth middleware error:', error);
     res.status(401).json({ error: 'Invalid token' });
   }
-}; 
+};
+
+export const requireAdmin = (req: Request, res: Response, next: NextFunction): void => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+
+  if (req.user.role !== 'admin') {
+    res.status(403).json({ error: 'Forbidden: admin access required' });
+    return;
+  }
+
+  next();
+};

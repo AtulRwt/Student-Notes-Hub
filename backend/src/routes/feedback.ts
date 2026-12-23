@@ -1,7 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import { prisma } from '../index';
-import { auth } from '../middleware/auth';
+import { auth, requireAdmin } from '../middleware/auth';
 import { sendEmail, formatFeedbackEmail } from '../services/emailService';
 
 export const feedbackRouter = express.Router();
@@ -68,8 +68,8 @@ feedbackRouter.post('/', async (req, res) => {
   }
 });
 
-// Get all feedback (requires auth to view)
-feedbackRouter.get('/', auth, async (req, res) => {
+// Get all feedback (requires admin role)
+feedbackRouter.get('/', auth, requireAdmin, async (req, res) => {
   try {
     // Using 'any' type temporarily until Prisma client generates types
     const feedbackEntries = await (prisma as any).feedback.findMany({

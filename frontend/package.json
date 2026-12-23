@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --input-type=module -e \"import * as esbuild from 'esbuild'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { execFileSync } from 'node:child_process'; const dir = mkdtempSync(join(tmpdir(), 'frontend-test-')); const outfile = join(dir, 'security-frontend.test.mjs'); try { await esbuild.build({ entryPoints: ['tests/security-frontend.test.ts'], bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', outfile, define: { 'import.meta.env': '{}' }, banner: { js: 'import { createRequire as __cr } from \\\"node:module\\\"; const require = __cr(import.meta.url);' } }); execFileSync(process.execPath, ['--test', outfile], { stdio: 'inherit' }); } finally { rmSync(dir, { recursive: true, force: true }); }\""
   },
   "dependencies": {
     "@headlessui/react": "^2.2.3",

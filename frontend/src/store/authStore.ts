@@ -145,7 +145,8 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
-        useAnalyticsStore.getState().userLogout().catch(error => {
+        const currentToken = get().token || localStorage.getItem('token');
+        useAnalyticsStore.getState().userLogout(currentToken || undefined).catch(error => {
           console.error('Error during analytics logout:', error);
         });
 

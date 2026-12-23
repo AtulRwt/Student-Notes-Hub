@@ -20,7 +20,7 @@ interface UserProfileData {
   id: string;
   name: string;
   bio: string | null;
-  email: string;
+  email?: string;
   profileImage: string | null;
   education: string | null;
   interests: string[];

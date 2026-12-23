@@ -1,104 +1,38 @@
 import express, { Request, Response, NextFunction } from 'express';
 import multer from 'multer';
-import path from 'path';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
-import cloudinary from '../config/cloudinary';
 import { auth } from '../middleware/auth';
+import { aiRateLimiter } from '../middleware/rateLimit';
 import { geminiService } from '../services/ai/gemini';
+import {
+  getFileExtension,
+  isAllowedUploadFile,
+  uploadBufferToCloudinary,
+  validateFileBuffer,
+} from '../utils/fileValidation';
 
 const router = express.Router();
 
-// Configure Cloudinary storage for multer — allow all major document & media formats
-const storage = new CloudinaryStorage({
-  cloudinary: cloudinary,
-  params: {
-    folder: 'student-notes-uploads',
-    // 'auto' resource_type handles images, videos, and raw files (docs, pdfs, etc.)
-    resource_type: 'auto',
-    // Tell Cloudinary to allow these extensions
-    allowed_formats: [
-      // Documents
-      'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'csv', 'rtf', 'odt', 'odp', 'ods',
-      // Images
-      'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'tif', 'tiff', 'ico',
-      // Other
-      'zip', 'rar',
-    ],
-  } as any,
-});
-
-// Comprehensive set of allowed MIME types
-const ALLOWED_MIME_TYPES = new Set([
-  // PDF
-  'application/pdf',
-  // Word
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  // PowerPoint
-  'application/vnd.ms-powerpoint',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  // Excel
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  // Text / CSV
-  'text/plain',
-  'text/csv',
-  'text/tab-separated-values',
-  // OpenDocument
-  'application/vnd.oasis.opendocument.text',
-  'application/vnd.oasis.opendocument.spreadsheet',
-  'application/vnd.oasis.opendocument.presentation',
-  // Rich text
-  'application/rtf',
-  'text/rtf',
-  // Images
-  'image/jpeg',
-  'image/png',
-  'image/gif',
-  'image/bmp',
-  'image/webp',
-  'image/tiff',
-  'image/svg+xml',
-  'image/x-icon',
-  // Archives
-  'application/zip',
-  'application/x-rar-compressed',
-  'application/vnd.rar',
-]);
-
 const upload = multer({
-  storage: storage,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 25 * 1024 * 1024, // 25MB limit
   },
-  fileFilter: (req, file, cb) => {
-    console.log(`Checking file type: ${file.mimetype} for file: ${file.originalname}`);
-
-    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+  fileFilter: (_req, file, cb) => {
+    if (isAllowedUploadFile(file.originalname, file.mimetype)) {
       cb(null, true);
     } else {
-      // Also allow by extension for files where the browser sends application/octet-stream
-      const ext = path.extname(file.originalname).toLowerCase().replace('.', '');
-      const allowedExts = new Set([
-        'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'csv', 'rtf',
-        'odt', 'odp', 'ods', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp',
-        'svg', 'tif', 'tiff', 'ico', 'zip', 'rar',
-      ]);
-
-      if (allowedExts.has(ext)) {
-        console.log(`Allowing file by extension: .${ext} (mime: ${file.mimetype})`);
-        cb(null, true);
-      } else {
-        cb(new Error(
+      const ext = getFileExtension(file.originalname);
+      cb(
+        new Error(
           `File type "${file.mimetype}" (.${ext}) is not supported. ` +
-          `Supported formats: PDF, Word, PowerPoint, Excel, Text, CSV, Images, and more.`
-        ));
-      }
+            `Supported formats: PDF, Word, PowerPoint, Excel, Text, CSV, Images, and more.`
+        )
+      );
     }
-  }
+  },
 });
 
-// Custom error handling middleware for multer
+// Custom error handling middleware for multer + magic-byte content validation
 const uploadMiddleware = (req: Request, res: Response, next: NextFunction) => {
   upload.single('file')(req, res, (err) => {
     if (err) {
@@ -110,6 +44,18 @@ const uploadMiddleware = (req: Request, res: Response, next: NextFunction) => {
       }
       return res.status(400).json({ error: err.message });
     }
+
+    if (req.file) {
+      const validation = validateFileBuffer(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype
+      );
+      if (!validation.valid) {
+        return res.status(400).json({ error: validation.error });
+      }
+    }
+
     next();
   });
 };
@@ -121,14 +67,13 @@ router.post('/', auth, uploadMiddleware, async (req: Request, res: Response) => 
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
-    // Return the Cloudinary file URL
-    const fileUrl = (req.file as any).path; // Cloudinary URL is in req.file.path
+    const uploaded = await uploadBufferToCloudinary(req.file);
 
     res.json({
-      url: fileUrl,
+      url: uploaded.secure_url,
       fileName: req.file.originalname,
       fileType: req.file.mimetype,
-      size: req.file.size
+      size: req.file.size,
     });
   } catch (error: unknown) {
     console.error('Upload error:', error);
@@ -138,58 +83,65 @@ router.post('/', auth, uploadMiddleware, async (req: Request, res: Response) => 
 });
 
 // AI-powered metadata extraction endpoint
-router.post('/extract-metadata', auth, uploadMiddleware, async (req: Request, res: Response) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' });
-    }
-
-    console.log(`Extracting metadata from file: ${req.file.originalname}`);
-
-    // req.file.path is the Cloudinary URL when using CloudinaryStorage
-    const cloudinaryUrl = (req.file as any).path as string;
-
-    // Extract text from the uploaded file (handles remote URLs via download)
-    const extractedText = await geminiService.extractTextFromFile(cloudinaryUrl);
-
-    // Use AI to extract metadata
-    const metadata = await geminiService.extractDocumentMetadata(
-      extractedText,
-      req.file.originalname
-    );
-
-    // Return metadata along with file info
-    res.json({
-      url: cloudinaryUrl,
-      fileName: req.file.originalname,
-      fileType: req.file.mimetype,
-      size: req.file.size,
-      metadata: {
-        title: metadata.title,
-        description: metadata.description,
-        suggestedTags: metadata.suggestedTags,
-        detectedSemester: metadata.detectedSemester,
-        confidence: metadata.confidence
+router.post(
+  '/extract-metadata',
+  auth,
+  aiRateLimiter,
+  uploadMiddleware,
+  async (req: Request, res: Response) => {
+    let cloudinaryUrl: string | null = null;
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
       }
-    });
-  } catch (error: unknown) {
-    console.error('Metadata extraction error:', error);
 
-    // If there's an error, still return the file info without metadata
-    if (req.file) {
+      console.log(`Extracting metadata from file: ${req.file.originalname}`);
+
+      const uploaded = await uploadBufferToCloudinary(req.file);
+      cloudinaryUrl = uploaded.secure_url;
+
+      // Extract text from the uploaded file (handles remote URLs via download)
+      const extractedText = await geminiService.extractTextFromFile(cloudinaryUrl);
+
+      // Use AI to extract metadata
+      const metadata = await geminiService.extractDocumentMetadata(
+        extractedText,
+        req.file.originalname
+      );
+
+      // Return metadata along with file info
       res.json({
-        url: (req.file as any).path,
+        url: cloudinaryUrl,
         fileName: req.file.originalname,
         fileType: req.file.mimetype,
         size: req.file.size,
-        metadata: null,
-        error: 'Failed to extract metadata. Please fill the form manually.'
+        metadata: {
+          title: metadata.title,
+          description: metadata.description,
+          suggestedTags: metadata.suggestedTags,
+          detectedSemester: metadata.detectedSemester,
+          confidence: metadata.confidence,
+        },
       });
-    } else {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to process file';
-      res.status(500).json({ error: errorMessage });
+    } catch (error: unknown) {
+      console.error('Metadata extraction error:', error);
+
+      // If upload succeeded but AI extraction failed, still return file info without metadata
+      if (req.file && cloudinaryUrl) {
+        res.json({
+          url: cloudinaryUrl,
+          fileName: req.file.originalname,
+          fileType: req.file.mimetype,
+          size: req.file.size,
+          metadata: null,
+          error: 'Failed to extract metadata. Please fill the form manually.',
+        });
+      } else {
+        const errorMessage = error instanceof Error ? error.message : 'Failed to process file';
+        res.status(500).json({ error: errorMessage });
+      }
     }
   }
-});
+);
 
 export default router;

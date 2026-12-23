@@ -217,6 +217,13 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (file.type === 'image/svg+xml' || ext === 'svg' || ext === 'svgz') {
+      toast.error('SVG files are not supported');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     if (file.size > 10 * 1024 * 1024) {
       toast.error('File size must be less than 10MB');
       return;
@@ -592,7 +599,7 @@ const ChatWindowWhatsApp = ({ chat, onBack }: ChatWindowWhatsAppProps) => {
             ref={fileInputRef}
             onChange={handleFileSelect}
             className="hidden"
-            accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.txt,.csv,.rtf,.xls,.xlsx,.odt,.odp,.ods,.svg,.tif,.tiff,.zip,.rar"
+            accept=".jpg,.jpeg,.png,.gif,.bmp,.webp,.tif,.tiff,.pdf,.doc,.docx,.ppt,.pptx,.txt,.csv,.rtf,.xls,.xlsx,.odt,.odp,.ods,.zip,.rar"
           />
 
           <button

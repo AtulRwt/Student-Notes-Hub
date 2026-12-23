@@ -23,6 +23,7 @@ import apiClient from '../api/axios';
 import AcademicPortfolio from '../components/profile/AcademicPortfolio';
 import StudyGroups from '../components/profile/StudyGroups';
 import ResourceCollections from '../components/profile/ResourceCollections';
+import { sanitizeHttpUrl } from '../utils/urlValidation';
 
 // Extended User type with additional properties
 interface ExtendedUser extends User {
@@ -250,14 +251,17 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                         <span>{user.location}</span>
                       </div>
                     )}
-                    {user.website && (
-                      <div className="flex items-center text-sm text-light/70">
-                        <FaLink className="mr-1 text-green-400" />
-                        <a href={user.website} target="_blank" rel="noopener noreferrer" className="hover:text-blue-400">
-                          Personal Website
-                        </a>
-                      </div>
-                    )}
+                    {(() => {
+                      const safeWebsiteUrl = sanitizeHttpUrl(user.website);
+                      return safeWebsiteUrl ? (
+                        <div className="flex items-center text-sm text-light/70">
+                          <FaLink className="mr-1 text-green-400" />
+                          <a href={safeWebsiteUrl} target="_blank" rel="noopener noreferrer" className="hover:text-blue-400">
+                            Personal Website
+                          </a>
+                        </div>
+                      ) : null;
+                    })()}
                     <div className="flex items-center text-sm text-light/70">
                       <FaHistory className="mr-1 text-purple-400" />
                       <span>Joined {new Date(user.createdAt).toLocaleDateString()}</span>

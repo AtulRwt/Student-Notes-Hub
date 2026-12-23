@@ -1,5 +1,6 @@
 import express from 'express';
 import { prisma } from '../index';
+import { auth } from '../middleware/auth';
 
 export const analyticsRouter = express.Router();
 
@@ -31,7 +32,7 @@ const loggedOutUsers = new Set<string>();
 // Clear logged out users every hour (to prevent the set from growing too large)
 setInterval(() => {
   loggedOutUsers.clear();
-}, 60 * 60 * 1000); // 1 hour
+}, 60 * 60 * 1000).unref(); // 1 hour
 
 // Function to get all departments from database
 async function getAllDepartments() {
@@ -61,12 +62,13 @@ async function getAllDepartments() {
 }
 
 // Endpoint to track a specific user action
-analyticsRouter.post('/track-action', async (req, res) => {
+analyticsRouter.post('/track-action', auth, async (req, res) => {
   try {
-    const { userId, action } = req.body;
+    const userId = req.user!.id;
+    const { action } = req.body;
 
-    if (!userId || !action) {
-      return res.status(400).json({ error: 'User ID and action are required' });
+    if (!action || typeof action !== 'string' || action.trim() === '') {
+      return res.status(400).json({ error: 'Action is required' });
     }
 
     // Get user information from database
@@ -550,24 +552,25 @@ analyticsRouter.get('/online-users', async (req, res) => {
 });
 
 // Endpoint to update a user's online status
-analyticsRouter.post('/online-status', async (req, res) => {
+analyticsRouter.post('/online-status', auth, async (req, res) => {
   try {
-    const { userId, name, department, action } = req.body;
+    const userId = req.user!.id;
+    const { department, action } = req.body;
 
-    if (!userId || !name) {
-      return res.status(400).json({ error: 'User ID and name are required' });
-    }
-
-    // Get user from database for additional info
+    // Get user from database for trusted name and additional info
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { education: true },
+      select: { name: true, education: true },
     });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
 
     onlineUsers.set(userId, {
       id: userId,
-      name,
-      department: department || user?.education || 'Unknown',
+      name: user.name || 'User',
+      department: department || user.education || 'Unknown',
       lastAction: action || 'Active',
       lastActive: new Date(),
     });
@@ -580,13 +583,9 @@ analyticsRouter.post('/online-status', async (req, res) => {
 });
 
 // Endpoint to remove a user from online users when they logout
-analyticsRouter.post('/user-logout', async (req, res) => {
+analyticsRouter.post('/user-logout', auth, async (req, res) => {
   try {
-    const { userId } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: 'User ID is required' });
-    }
+    const userId = req.user!.id;
 
     // Remove user from online users map
     if (onlineUsers.has(userId)) {

@@ -284,6 +284,47 @@ router.post('/chats/:chatId/read', auth, async (req, res) => {
     const { chatId } = req.params;
     const { messageIds } = req.body;
 
+    const member = await prisma.chatMember.findUnique({
+      where: {
+        chatId_userId: {
+          chatId,
+          userId
+        }
+      }
+    });
+
+    if (!member) {
+      return res.status(403).json({ error: 'Not a member of this chat' });
+    }
+
+    let uniqueIds: string[] = [];
+    if (messageIds !== undefined) {
+      if (!Array.isArray(messageIds)) {
+        return res.status(400).json({ error: 'messageIds must be an array' });
+      }
+      const validIds = messageIds.filter(
+        (id: unknown): id is string => typeof id === 'string' && id.trim().length > 0
+      );
+      if (validIds.length !== messageIds.length) {
+        return res.status(400).json({ error: 'Invalid messageIds entry' });
+      }
+      uniqueIds = [...new Set(validIds)];
+    }
+
+    if (uniqueIds.length > 0) {
+      const validMessages = await prisma.message.findMany({
+        where: {
+          id: { in: uniqueIds },
+          chatId
+        },
+        select: { id: true }
+      });
+
+      if (validMessages.length !== uniqueIds.length) {
+        return res.status(403).json({ error: 'One or more messages do not belong to this chat' });
+      }
+    }
+
     // Update lastRead timestamp for the member
     await prisma.chatMember.update({
       where: {
@@ -298,9 +339,9 @@ router.post('/chats/:chatId/read', auth, async (req, res) => {
     });
 
     // Create read receipts for messages
-    if (messageIds && messageIds.length > 0) {
+    if (uniqueIds.length > 0) {
       await prisma.messageRead.createMany({
-        data: messageIds.map((msgId: string) => ({
+        data: uniqueIds.map((msgId: string) => ({
           messageId: msgId,
           userId
         })),
@@ -322,6 +363,32 @@ router.post('/messages/:messageId/reactions', auth, async (req, res) => {
     const { messageId } = req.params;
     const { emoji } = req.body;
 
+    if (typeof emoji !== 'string' || emoji.trim().length === 0) {
+      return res.status(400).json({ error: 'Emoji is required' });
+    }
+
+    const message = await prisma.message.findUnique({
+      where: { id: messageId },
+      select: { id: true, chatId: true }
+    });
+
+    if (!message) {
+      return res.status(404).json({ error: 'Message not found' });
+    }
+
+    const member = await prisma.chatMember.findUnique({
+      where: {
+        chatId_userId: {
+          chatId: message.chatId,
+          userId
+        }
+      }
+    });
+
+    if (!member) {
+      return res.status(403).json({ error: 'Not a member of this chat' });
+    }
+
     const reaction = await prisma.messageReaction.create({
       data: {
         messageId,
@@ -342,6 +409,28 @@ router.delete('/messages/:messageId/reactions/:emoji', auth, async (req, res) =>
   try {
     const userId = req.user!.id;
     const { messageId, emoji } = req.params;
+
+    const message = await prisma.message.findUnique({
+      where: { id: messageId },
+      select: { id: true, chatId: true }
+    });
+
+    if (!message) {
+      return res.status(404).json({ error: 'Message not found' });
+    }
+
+    const member = await prisma.chatMember.findUnique({
+      where: {
+        chatId_userId: {
+          chatId: message.chatId,
+          userId
+        }
+      }
+    });
+
+    if (!member) {
+      return res.status(403).json({ error: 'Not a member of this chat' });
+    }
 
     await prisma.messageReaction.deleteMany({
       where: {
@@ -444,10 +533,11 @@ router.delete('/chats/:chatId/messages', auth, async (req, res) => {
       return res.status(403).json({ error: 'You are not a member of this chat' });
     }
 
-    // Delete all messages in the chat
+    // Delete only the requesting user's own messages in the chat
     await prisma.message.deleteMany({
       where: {
-        chatId
+        chatId,
+        senderId: userId
       }
     });
 

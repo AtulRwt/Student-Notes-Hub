@@ -116,41 +116,53 @@ export const sendEmail = async ({ to, subject, text, html }: EmailOptions): Prom
   }
 };
 
+export function escapeHtml(input: unknown): string {
+  return String(input ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // Format feedback notification email
 export const formatFeedbackEmail = (feedback: any): EmailOptions => {
-  const subject = `New Feedback Submission: ${feedback.category || 'General'}`;
-  
+  const rawCategory = String(feedback.category || 'General').replace(/[\r\n]+/g, ' ').trim() || 'General';
+  const subject = `New Feedback Submission: ${rawCategory}`;
+  const formattedTimestamp = new Date(feedback.createdAt).toLocaleString();
+  const ratingText = feedback.rating ? `${feedback.rating}/5` : 'Not provided';
+
   const text = `
     New feedback has been submitted:
     
     Name: ${feedback.name}
     Email: ${feedback.email}
-    Category: ${feedback.category || 'General'}
-    Rating: ${feedback.rating ? `${feedback.rating}/5` : 'Not provided'}
+    Category: ${rawCategory}
+    Rating: ${ratingText}
     
     Message:
     ${feedback.message}
     
-    Timestamp: ${new Date(feedback.createdAt).toLocaleString()}
+    Timestamp: ${formattedTimestamp}
   `;
-  
+
   const html = `
     <h2>New Feedback Submission</h2>
-    <p><strong>Category:</strong> ${feedback.category || 'General'}</p>
+    <p><strong>Category:</strong> ${escapeHtml(rawCategory)}</p>
     
     <h3>User Information:</h3>
-    <p><strong>Name:</strong> ${feedback.name}</p>
-    <p><strong>Email:</strong> ${feedback.email}</p>
+    <p><strong>Name:</strong> ${escapeHtml(feedback.name)}</p>
+    <p><strong>Email:</strong> ${escapeHtml(feedback.email)}</p>
     
     <h3>Feedback Details:</h3>
-    <p><strong>Rating:</strong> ${feedback.rating ? `${feedback.rating}/5` : 'Not provided'}</p>
+    <p><strong>Rating:</strong> ${escapeHtml(ratingText)}</p>
     
     <h3>Message:</h3>
-    <p>${feedback.message}</p>
+    <p>${escapeHtml(feedback.message)}</p>
     
-    <p><em>Submitted on: ${new Date(feedback.createdAt).toLocaleString()}</em></p>
+    <p><em>Submitted on: ${escapeHtml(formattedTimestamp)}</em></p>
   `;
-  
+
   return {
     to: feedback.emailTo,
     subject,

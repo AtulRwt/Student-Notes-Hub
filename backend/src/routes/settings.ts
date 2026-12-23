@@ -144,50 +144,21 @@ settingsRouter.patch('/account', async (req, res) => {
         });
       }
       
-      console.log('Debug - Password verification:');
-      console.log('- Stored password length:', user.password.length);
-      console.log('- Provided password length:', oldPassword.length);
-      
       try {
-        // For truly hashed passwords, we would use bcrypt.compare
-        // But since we're not sure if the system is using bcrypt or plain storage
-        // We'll try both approaches
-        
-        let passwordIsValid = false;
-        
-        // Method 1: Try bcrypt comparison (for hashed passwords)
-        try {
-          passwordIsValid = await bcrypt.compare(oldPassword, user.password);
-          console.log('Password verification using bcrypt:', passwordIsValid ? 'Success' : 'Failed');
-        } catch (err: any) {
-          console.log('Bcrypt comparison error, fallback to direct comparison:', err.message);
-        }
-        
-        // Method 2: If bcrypt fails or returns false, try direct comparison as fallback
+        const passwordIsValid = await bcrypt.compare(oldPassword, user.password);
+
         if (!passwordIsValid) {
-          // Try direct comparison (if passwords are stored in plain text)
-          const storedPassword = user.password.trim();
-          const providedPassword = oldPassword.trim();
-          
-          passwordIsValid = storedPassword === providedPassword;
-          console.log('Password verification using direct comparison:', passwordIsValid ? 'Success' : 'Failed');
-        }
-        
-        if (!passwordIsValid) {
-          console.log('Password verification failed for user:', userId);
           return res.status(400).json({ error: 'Current password is incorrect' });
         }
-        
+
         // Validate new password
         if (newPassword.length < 8) {
           return res.status(400).json({ error: 'New password must be at least 8 characters long' });
         }
-        
+
         // Hash the new password for storage
         const saltRounds = 10;
         updateData.password = await bcrypt.hash(newPassword, saltRounds);
-        
-        console.log('Password update successful for user:', userId);
       } catch (error) {
         console.error('Password verification error:', error);
         return res.status(500).json({ error: 'Error verifying password' });

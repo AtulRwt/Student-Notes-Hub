@@ -1,9 +1,12 @@
-import express from 'express';
+import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import dotenv from 'dotenv';
 import path from 'path';
 import { createServer } from 'http';
 import { PrismaClient } from '@prisma/client';
+import { getJwtSecret } from './utils/jwt';
+import { expressCorsOptions } from './config/cors';
 import { authRouter } from './routes/auth';
 import { notesRouter } from './routes/notes';
 import { tagsRouter } from './routes/tags';
@@ -18,25 +21,28 @@ import { studyGroupsRouter } from './routes/studyGroups';
 import { collectionsRouter } from './routes/collections';
 import { initializeSocket } from './services/socket';
 
-// Load environment variables
+// Load environment variables and fail fast if JWT_SECRET is missing or empty
 dotenv.config();
+getJwtSecret();
 
 // Create Express app
 const app = express();
 const httpServer = createServer(app);
 
+// Trust reverse proxy headers (required for accurate rate limiting behind proxies)
+app.set('trust proxy', 1);
+
 // Initialize Socket.io
 const io = initializeSocket(httpServer);
-export { io };
+export { app, httpServer, io };
 
-// Middleware with expanded CORS options
-app.use(cors({
-  origin: '*',  // Allow all origins
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  exposedHeaders: ['Content-Disposition'],
-  credentials: true
-}));
+// Security headers & CORS allowlist
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+app.use(cors(expressCorsOptions));
 app.use(express.json());
 
 // Create and export Prisma client
@@ -70,9 +76,19 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });
 });
 
-// Start server
-const PORT = process.env.PORT || 5000;
-httpServer.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log(`WebSocket server initialized`);
+// Reject disallowed CORS origins cleanly with 403
+app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
+  if (err.message === 'Not allowed by CORS') {
+    return res.status(403).json({ error: 'Not allowed by CORS' });
+  }
+  return next(err);
 });
+
+// Start server only when executed directly
+if (require.main === module) {
+  const PORT = process.env.PORT || 5000;
+  httpServer.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+    console.log(`WebSocket server initialized`);
+  });
+}

@@ -8,6 +8,7 @@ import { toast } from 'react-hot-toast';
 import { useNotesStore } from '../store/notesStore';
 import { useAuthStore } from '../store/authStore';
 import { formatDate } from '../utils/formatDate';
+import { sanitizeHttpUrl } from '../utils/urlValidation';
 import CommentSection from '../components/notes/CommentSection';
 import FileViewer from '../components/files/FileViewer';
 import NoteSummary from '../components/notes/NoteSummary';
@@ -95,13 +96,24 @@ const NoteDetailPage = () => {
   const getFileInfo = (fileUrl: string | null) => {
     if (!fileUrl) return { type: 'unknown', icon: FaFile, label: 'File', color: 'text-gray-400', absoluteUrl: null };
 
-    const fileExt = fileUrl.split('.').pop()?.toLowerCase();
+    const trimmedFileUrl = fileUrl.trim();
+    if (!trimmedFileUrl) {
+      return { type: 'unknown', icon: FaFile, label: 'File', color: 'text-gray-400', absoluteUrl: null };
+    }
 
-    // Convert to absolute URL if needed
+    const fileExt = trimmedFileUrl.split('.').pop()?.toLowerCase();
+
+    // Check for explicit schemes, protocol-relative URLs, or control chars before prefixing backendUrl
+    const hasControlChars = Array.from(trimmedFileUrl).some((ch) => ch.charCodeAt(0) < 32);
+    const hasSchemeOrControl =
+      hasControlChars ||
+      /^([a-zA-Z][a-zA-Z\d+\-.]*:|\/\/)/.test(trimmedFileUrl);
+
     const backendUrl = import.meta.env.VITE_WS_URL || 'http://localhost:5000';
-    const absoluteUrl = fileUrl.startsWith('http')
-      ? fileUrl
-      : `${backendUrl}${fileUrl.startsWith('/') ? fileUrl : `/${fileUrl}`}`;
+    const candidateUrl = hasSchemeOrControl
+      ? trimmedFileUrl
+      : `${backendUrl}${trimmedFileUrl.startsWith('/') ? trimmedFileUrl : `/${trimmedFileUrl}`}`;
+    const absoluteUrl = sanitizeHttpUrl(candidateUrl);
 
     if (fileExt === 'pdf') {
       return { type: 'pdf', icon: FaFilePdf, label: 'PDF', color: 'text-red-500', absoluteUrl };
@@ -250,9 +262,10 @@ const NoteDetailPage = () => {
 
               {(() => {
                 const fileInfo = getFileInfo(currentNote.fileUrl);
+                if (!fileInfo.absoluteUrl) return null;
                 return (
                   <a
-                    href={fileInfo.absoluteUrl || '#'}
+                    href={fileInfo.absoluteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={`flex items-center ${fileInfo.color} px-4 py-2 rounded-md hover:opacity-80 transition-colors`}
@@ -265,16 +278,20 @@ const NoteDetailPage = () => {
             </>
           )}
 
-          {currentNote.externalUrl && (
-            <a
-              href={currentNote.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center bg-blue-500/20 text-blue-400 px-4 py-2 rounded-md hover:bg-blue-500/30 transition-colors"
-            >
-              <FaExternalLinkAlt className="mr-2" /> Visit External Link
-            </a>
-          )}
+          {(() => {
+            const safeExternalUrl = sanitizeHttpUrl(currentNote.externalUrl);
+            if (!safeExternalUrl) return null;
+            return (
+              <a
+                href={safeExternalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center bg-blue-500/20 text-blue-400 px-4 py-2 rounded-md hover:bg-blue-500/30 transition-colors"
+              >
+                <FaExternalLinkAlt className="mr-2" /> Visit External Link
+              </a>
+            );
+          })()}
         </div>
 
         <div className="flex justify-between items-center text-sm text-accent border-t border-dark-accent/30 pt-4">

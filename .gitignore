@@ -28,6 +28,9 @@ dist/
 .env.test.local
 .env.production.local
 !.env.example
+frontend/.env.local
+backend/mailtrap-config.txt
+backend/setup-mailtrap.js
 
 # logs
 logs

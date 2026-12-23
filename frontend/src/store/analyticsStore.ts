@@ -44,10 +44,10 @@ interface AnalyticsState {
   fetchOnlineUsers: () => Promise<void>;
   trackUserAction: (action: string) => Promise<void>;
   updateOnlineStatus: () => Promise<void>;
-  userLogout: () => Promise<void>;
+  userLogout: (tokenOverride?: string) => Promise<void>;
 }
 
-// API methods
+// API methods (uses plain axios with explicit Bearer header to avoid apiClient's 401 redirect interceptor)
 const analyticsAPI = {
   getEngagement: async (): Promise<EngagementData> => {
     const response = await axios.get<EngagementData>(`${API_URL}/analytics/engagement`);
@@ -59,16 +59,28 @@ const analyticsAPI = {
     return response.data;
   },
 
-  trackAction: async (userId: string, action: string): Promise<void> => {
-    await axios.post(`${API_URL}/analytics/track-action`, { userId, action });
+  trackAction: async (action: string, token: string): Promise<void> => {
+    await axios.post(
+      `${API_URL}/analytics/track-action`,
+      { action },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
   },
 
-  updateStatus: async (userId: string, name: string, department?: string): Promise<void> => {
-    await axios.post(`${API_URL}/analytics/online-status`, { userId, name, department });
+  updateStatus: async (name: string, department: string | undefined, token: string): Promise<void> => {
+    await axios.post(
+      `${API_URL}/analytics/online-status`,
+      { name, department },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
   },
 
-  userLogout: async (userId: string): Promise<void> => {
-    await axios.post(`${API_URL}/analytics/user-logout`, { userId });
+  userLogout: async (token: string): Promise<void> => {
+    await axios.post(
+      `${API_URL}/analytics/user-logout`,
+      {},
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
   }
 };
 
@@ -119,11 +131,12 @@ export const useAnalyticsStore = create<AnalyticsState>((set, get) => ({
 
 
   trackUserAction: async (action: string) => {
-    const user = useAuthStore.getState().user;
-    if (!user) return;
+    const { user, token: storeToken } = useAuthStore.getState();
+    const token = storeToken || localStorage.getItem('token');
+    if (!user || !token) return;
 
     try {
-      await analyticsAPI.trackAction(user.id, action);
+      await analyticsAPI.trackAction(action, token);
       // Refresh online data after tracking action - only if it's been over 5 seconds since last refresh
       const lastUpdated = get().lastUpdated;
       const now = new Date();
@@ -136,23 +149,25 @@ export const useAnalyticsStore = create<AnalyticsState>((set, get) => ({
   },
 
   updateOnlineStatus: async () => {
-    const user = useAuthStore.getState().user;
-    if (!user) return;
+    const { user, token: storeToken } = useAuthStore.getState();
+    const token = storeToken || localStorage.getItem('token');
+    if (!user || !token) return;
 
     try {
-      await analyticsAPI.updateStatus(user.id, user.name, user.education);
+      await analyticsAPI.updateStatus(user.name, user.education, token);
       // No need to refresh data here as the periodic polling will handle it
     } catch (error) {
       console.error('Error updating online status:', error);
     }
   },
 
-  userLogout: async () => {
-    const user = useAuthStore.getState().user;
-    if (!user) return;
+  userLogout: async (tokenOverride?: string) => {
+    const { user, token: storeToken } = useAuthStore.getState();
+    const token = tokenOverride || storeToken || localStorage.getItem('token');
+    if (!user || !token) return;
 
     try {
-      await analyticsAPI.userLogout(user.id);
+      await analyticsAPI.userLogout(token);
       // Clear online data to reflect the logout
       set(state => ({
         onlineData: state.onlineData ? {

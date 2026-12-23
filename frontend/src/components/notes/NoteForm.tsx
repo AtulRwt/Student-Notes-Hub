@@ -187,7 +187,6 @@ const NoteForm = ({ initialData, isEditing = false }: NoteFormProps) => {
         'image/bmp',
         'image/webp',
         'image/tiff',
-        'image/svg+xml',
         'application/zip',
         'application/x-rar-compressed',
         'application/vnd.rar',
@@ -197,12 +196,14 @@ const NoteForm = ({ initialData, isEditing = false }: NoteFormProps) => {
       const allowedExts = new Set([
         'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx',
         'txt', 'csv', 'tsv', 'rtf', 'odt', 'odp', 'ods',
-        'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'tif', 'tiff',
+        'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'tif', 'tiff',
         'zip', 'rar',
       ]);
 
       const fileExt = (file.name.split('.').pop() || '').toLowerCase();
-      const isAllowed = allowedMimeTypes.has(file.type) || allowedExts.has(fileExt);
+      const isAllowed =
+        allowedExts.has(fileExt) &&
+        (!file.type || allowedMimeTypes.has(file.type));
 
       console.log('File type check:', file.type, 'ext:', fileExt, 'allowed:', isAllowed);
 
@@ -485,7 +486,7 @@ const NoteForm = ({ initialData, isEditing = false }: NoteFormProps) => {
               ref={fileInputRef}
               onChange={handleFileChange}
               className="hidden"
-              accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.tsv,.rtf,.odt,.odp,.ods,.jpg,.jpeg,.png,.gif,.bmp,.webp,.svg,.tif,.tiff,.zip,.rar"
+              accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.tsv,.rtf,.odt,.odp,.ods,.jpg,.jpeg,.png,.gif,.bmp,.webp,.tif,.tiff,.zip,.rar"
             />
             <span className="ml-3 text-sm text-light-darker flex items-center">
               {fileName ? (
@@ -506,7 +507,7 @@ const NoteForm = ({ initialData, isEditing = false }: NoteFormProps) => {
               )}
             </span>
           </div>
-          <p className="text-xs text-accent mt-1">Max 25MB. Supported: PDF, Word, PowerPoint, Excel, CSV, Text, Images (JPG/PNG/SVG/TIFF), Archives (ZIP/RAR).</p>
+          <p className="text-xs text-accent mt-1">Max 25MB. Supported: PDF, Word, PowerPoint, Excel, CSV, Text, Images (JPG/PNG/GIF/WEBP/TIFF), Archives (ZIP/RAR).</p>
         </div>
 
         <div className="flex justify-between">

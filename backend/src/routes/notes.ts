@@ -3,138 +3,63 @@ import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
 import multer from 'multer';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
-import cloudinary from '../config/cloudinary';
 import { prisma } from '../index';
 import { auth } from '../middleware/auth';
+import { aiRateLimiter } from '../middleware/rateLimit';
 import { geminiService } from '../services/ai/gemini';
+import {
+  getFileExtension,
+  isAllowedUploadFile,
+  uploadBufferToCloudinary,
+  validateFileBuffer,
+} from '../utils/fileValidation';
+import { isSafeHttpUrl } from '../utils/urlValidation';
 import crypto from 'crypto';
 
 export const notesRouter = express.Router();
 
-// Temporary uploadDir for backward compatibility (file deletion code still uses it)
+// Temporary uploadDir for backward compatibility (legacy /uploads/ cleanup/read)
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, '../../uploads'));
 
-// Configure Cloudinary storage for multer
-const storage = new CloudinaryStorage({
-  cloudinary: cloudinary,
-  params: async (req: any, file: any) => {
-    // 1. Get file extension and name
-    const fileExtension = file.originalname.split('.').pop()?.toLowerCase() || '';
-    const fileName = file.originalname.split('.').slice(0, -1).join('.').replace(/[^a-zA-Z0-9]/g, "_");
-
-    // 2. Create a unique filename WITH extension (Critical for raw files)
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    const publicId = `${fileName}-${uniqueSuffix}`;
-
-    // 3. Determine resource type
-    const isImage = file.mimetype.startsWith('image/');
-    const isPdf = file.mimetype === 'application/pdf';
-
-    // PDFs should be 'auto' (treated as viewable documents by Cloudinary)
-    // Images are 'image'
-    // Other docs (Word, Excel) MUST be 'raw'
-    let resourceType = 'raw';
-    if (isImage) resourceType = 'image';
-    if (isPdf) resourceType = 'auto';
-
-    // 4. Do NOT force download (Office docs) so they can be viewed inline via in-app viewers (Google Docs / MS Office)
-    const flags = undefined;
-
-    // CRITICAL FIX: For raw files, we MUST append extension to public_id manually.
-    // Cloudinary stores raw files exactly as named. If no extension in name, URL has no extension.
-    let finalPublicId = publicId;
-    if (resourceType === 'raw' && fileExtension) {
-      finalPublicId = `${publicId}.${fileExtension}`;
-    }
-
-    return {
-      folder: 'student-notes-uploads',
-      allowed_formats: [
-        // Documents
-        'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'csv', 'rtf', 'odt', 'odp', 'ods',
-        // Images
-        'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'tif', 'tiff', 'ico',
-        // Archives
-        'zip', 'rar',
-      ],
-      resource_type: resourceType,
-      public_id: finalPublicId,
-      format: fileExtension,
-      flags: flags,
-    };
-  },
-} as any);
-
 const upload = multer({
-  storage: storage,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 25 * 1024 * 1024, // 25MB max file size
   },
-  fileFilter: (req, file, cb) => {
-    console.log(`Checking file type: ${file.mimetype} for file: ${file.originalname}`);
-
-    const allowedMimeTypes = new Set([
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.ms-powerpoint',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'text/plain',
-      'text/csv',
-      'text/tab-separated-values',
-      'application/rtf',
-      'text/rtf',
-      'application/vnd.oasis.opendocument.text',
-      'application/vnd.oasis.opendocument.spreadsheet',
-      'application/vnd.oasis.opendocument.presentation',
-      'image/jpeg',
-      'image/png',
-      'image/gif',
-      'image/bmp',
-      'image/webp',
-      'image/tiff',
-      'image/svg+xml',
-      'application/zip',
-      'application/x-rar-compressed',
-      'application/vnd.rar',
-      'application/octet-stream', // generic fallback some browsers use for docx/pptx
-    ]);
-
-    const allowedExts = new Set([
-      'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx',
-      'txt', 'csv', 'tsv', 'rtf', 'odt', 'odp', 'ods',
-      'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'tif', 'tiff',
-      'zip', 'rar',
-    ]);
-
-    const fileExt = (file.originalname.split('.').pop() || '').toLowerCase();
-    const isAllowed = allowedMimeTypes.has(file.mimetype) || allowedExts.has(fileExt);
-
-    if (isAllowed) {
-      console.log(`File type ${file.mimetype} (.${fileExt}) is allowed`);
+  fileFilter: (_req, file, cb) => {
+    const fileExt = getFileExtension(file.originalname);
+    if (isAllowedUploadFile(file.originalname, file.mimetype)) {
       cb(null, true);
     } else {
-      console.log(`File type ${file.mimetype} (.${fileExt}) is not allowed`);
       cb(new Error(`File type "${file.mimetype}" (.${fileExt}) is not supported.`));
     }
-  }
+  },
 });
 
-// Custom error handling for multer
+// Custom error handling for multer + magic-byte content validation
 const uploadMiddleware = (req: Request, res: Response, next: NextFunction) => {
   upload.single('file')(req, res, (err) => {
     if (err) {
       console.error('Multer error:', err);
       if (err instanceof multer.MulterError) {
         if (err.code === 'LIMIT_FILE_SIZE') {
-          return res.status(400).json({ error: 'File too large. Maximum size is 10MB.' });
+          return res.status(400).json({ error: 'File too large. Maximum size is 25MB.' });
         }
       }
       return res.status(400).json({ error: err.message });
     }
+
+    if (req.file) {
+      const validation = validateFileBuffer(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype
+      );
+      if (!validation.valid) {
+        return res.status(400).json({ error: validation.error });
+      }
+    }
+
     next();
   });
 };
@@ -143,51 +68,64 @@ const uploadMiddleware = (req: Request, res: Response, next: NextFunction) => {
 const createNoteSchema = z.object({
   title: z.string().min(3),
   description: z.string(),
-  externalUrl: z.string().url().optional(),
+  externalUrl: z
+    .string()
+    .url()
+    .refine(isSafeHttpUrl, { message: 'External URL must use http:// or https://' })
+    .optional(),
   semester: z.string(),
   courseId: z.string().optional(),
-  tags: z.array(z.string())
+  tags: z.array(z.string()),
 });
 
 const updateNoteSchema = z.object({
   title: z.string().min(3).optional(),
   description: z.string().optional(),
-  externalUrl: z.string().url().optional(),
+  externalUrl: z
+    .string()
+    .url()
+    .refine(isSafeHttpUrl, { message: 'External URL must use http:// or https://' })
+    .optional(),
   semester: z.string().optional(),
   courseId: z.string().optional(),
-  tags: z.array(z.string()).optional()
+  tags: z.array(z.string()).optional(),
 });
 
 // Create a new note with file upload - use the custom middleware
 notesRouter.post('/', auth, uploadMiddleware, async (req: Request, res: Response) => {
   try {
-    console.log('File upload request received');
-    console.log('Request body:', req.body);
-    console.log('File details:', req.file);
-
     const { title, description, externalUrl, semester, courseId, tags } = req.body;
 
-    // Validate input
+    let parsedTagsInput: unknown = [];
+    if (Array.isArray(tags)) {
+      parsedTagsInput = tags;
+    } else if (typeof tags === 'string' && tags.trim() !== '') {
+      try {
+        parsedTagsInput = JSON.parse(tags);
+      } catch {
+        return res.status(400).json({ error: 'Invalid tags format' });
+      }
+    }
+
+    // Validate input BEFORE uploading to Cloudinary
     const validInput = createNoteSchema.safeParse({
       title,
       description,
       externalUrl,
       semester,
       courseId,
-      tags: tags ? JSON.parse(tags) : []
+      tags: parsedTagsInput,
     });
 
     if (!validInput.success) {
-      // Delete uploaded file if validation fails
-      if (req.file) {
-        console.log('Validation failed, removing uploaded file:', req.file.path);
-        fs.unlinkSync(req.file.path);
-      }
-      console.log('Validation errors:', validInput.error.issues);
       return res.status(400).json({ error: validInput.error.issues });
     }
 
-    console.log('Validation passed, creating note in database');
+    let fileUrl: string | null = null;
+    if (req.file) {
+      const uploaded = await uploadBufferToCloudinary(req.file);
+      fileUrl = uploaded.secure_url;
+    }
 
     // Create note in database
     const note = await prisma.note.create({
@@ -195,42 +133,37 @@ notesRouter.post('/', auth, uploadMiddleware, async (req: Request, res: Response
         title: validInput.data.title,
         description: validInput.data.description,
         externalUrl: validInput.data.externalUrl,
-        fileUrl: req.file ? (req.file as any).path : null, // Cloudinary URL is in req.file.path
+        fileUrl,
         semester: validInput.data.semester,
         courseId: validInput.data.courseId,
         user: {
-          connect: { id: req.user!.id }
-        }
-      }
+          connect: { id: req.user!.id },
+        },
+      },
     });
-
-    console.log('Note created:', note.id);
-    console.log('File URL (if any):', note.fileUrl);
 
     // Create tags or connect existing ones
     const parsedTags = validInput.data.tags || [];
 
     if (parsedTags.length > 0) {
-      console.log('Processing tags:', parsedTags);
       await Promise.all(
         parsedTags.map(async (tagName) => {
           // Find tag or create if doesn't exist
           const tag = await prisma.tag.upsert({
             where: { name: tagName },
             update: {},
-            create: { name: tagName }
+            create: { name: tagName },
           });
 
           // Create relationship between note and tag
           await prisma.noteTags.create({
             data: {
               noteId: note.id,
-              tagId: tag.id
-            }
+              tagId: tag.id,
+            },
           });
         })
       );
-      console.log('Tags processing completed');
     }
 
     // Get the created note with tags
@@ -241,32 +174,25 @@ notesRouter.post('/', auth, uploadMiddleware, async (req: Request, res: Response
           select: {
             id: true,
             name: true,
-            profileImage: true
-          }
+            profileImage: true,
+          },
         },
         tags: {
           include: {
-            tag: true
-          }
-        }
-      }
+            tag: true,
+          },
+        },
+      },
     });
 
-    console.log('Returning note with tags');
     res.status(201).json(noteWithTags);
   } catch (error) {
     console.error('Create note error details:', error instanceof Error ? error.message : 'Unknown error');
     console.error('Create note error stack:', error instanceof Error ? error.stack : 'No stack trace');
 
-    // Delete uploaded file if there's an error
-    if (req.file) {
-      console.log('Error occurred, removing uploaded file:', req.file.path);
-      fs.unlinkSync(req.file.path);
-    }
-
     res.status(500).json({
       error: 'Failed to create note',
-      details: error instanceof Error ? error.message : 'Unknown error'
+      details: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 });
@@ -594,26 +520,37 @@ notesRouter.get('/:id', async (req: Request, res: Response) => {
 });
 
 // Update a note
-notesRouter.put('/:id', auth, upload.single('file'), async (req: Request, res: Response) => {
+notesRouter.put('/:id', auth, uploadMiddleware, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { title, description, externalUrl, semester, courseId, tags } = req.body;
 
-    // Validate input
+    let parsedTagsInput: unknown = undefined;
+    if (tags !== undefined) {
+      if (Array.isArray(tags)) {
+        parsedTagsInput = tags;
+      } else if (typeof tags === 'string' && tags.trim() !== '') {
+        try {
+          parsedTagsInput = JSON.parse(tags);
+        } catch {
+          return res.status(400).json({ error: 'Invalid tags format' });
+        }
+      } else if (tags === '') {
+        parsedTagsInput = [];
+      }
+    }
+
+    // Validate input BEFORE checking/uploading file
     const validInput = updateNoteSchema.safeParse({
       title,
       description,
       externalUrl,
       semester,
       courseId,
-      tags: tags ? JSON.parse(tags) : undefined
+      tags: parsedTagsInput,
     });
 
     if (!validInput.success) {
-      // Delete uploaded file if validation fails
-      if (req.file) {
-        fs.unlinkSync(req.file.path);
-      }
       return res.status(400).json({ error: validInput.error.issues });
     }
 
@@ -621,30 +558,26 @@ notesRouter.put('/:id', auth, upload.single('file'), async (req: Request, res: R
     const existingNote = await prisma.note.findUnique({
       where: { id },
       include: {
-        tags: true
-      }
+        tags: true,
+      },
     });
 
     if (!existingNote) {
-      if (req.file) {
-        fs.unlinkSync(req.file.path);
-      }
       return res.status(404).json({ error: 'Note not found' });
     }
 
     if (existingNote.userId !== req.user!.id) {
-      if (req.file) {
-        fs.unlinkSync(req.file.path);
-      }
       return res.status(403).json({ error: 'Not authorized to update this note' });
     }
 
-    // Handle file updates
+    // Handle file updates (upload to Cloudinary only after schema + existence + ownership checks pass)
     let fileUrl = existingNote.fileUrl;
 
     if (req.file) {
-      // Delete old file if it exists
-      if (existingNote.fileUrl) {
+      const uploaded = await uploadBufferToCloudinary(req.file);
+
+      // Clean up legacy local file if one existed
+      if (existingNote.fileUrl && existingNote.fileUrl.startsWith('/uploads/')) {
         const oldFilePath = path.join(
           process.cwd(),
           existingNote.fileUrl.replace(/^\/uploads\//, uploadDir + '/')
@@ -655,12 +588,11 @@ notesRouter.put('/:id', auth, upload.single('file'), async (req: Request, res: R
         }
       }
 
-      // Set new file URL
-      fileUrl = `/uploads/${req.file.filename}`;
+      fileUrl = uploaded.secure_url;
     }
 
     // Update note
-    const updatedNote = await prisma.note.update({
+    await prisma.note.update({
       where: { id },
       data: {
         title: validInput.data.title,
@@ -668,15 +600,15 @@ notesRouter.put('/:id', auth, upload.single('file'), async (req: Request, res: R
         externalUrl: validInput.data.externalUrl,
         fileUrl,
         semester: validInput.data.semester,
-        courseId: validInput.data.courseId
-      }
+        courseId: validInput.data.courseId,
+      },
     });
 
     // Update tags if provided
     if (validInput.data.tags) {
       // Delete existing tag relationships
       await prisma.noteTags.deleteMany({
-        where: { noteId: id }
+        where: { noteId: id },
       });
 
       // Create new tag relationships
@@ -686,15 +618,15 @@ notesRouter.put('/:id', auth, upload.single('file'), async (req: Request, res: R
           const tag = await prisma.tag.upsert({
             where: { name: tagName },
             update: {},
-            create: { name: tagName }
+            create: { name: tagName },
           });
 
           // Create relationship between note and tag
           await prisma.noteTags.create({
             data: {
               noteId: id,
-              tagId: tag.id
-            }
+              tagId: tag.id,
+            },
           });
         })
       );
@@ -708,26 +640,20 @@ notesRouter.put('/:id', auth, upload.single('file'), async (req: Request, res: R
           select: {
             id: true,
             name: true,
-            profileImage: true
-          }
+            profileImage: true,
+          },
         },
         tags: {
           include: {
-            tag: true
-          }
-        }
-      }
+            tag: true,
+          },
+        },
+      },
     });
 
     res.json(noteWithTags);
   } catch (error) {
     console.error('Update note error:', error);
-
-    // Delete uploaded file if there's an error
-    if (req.file) {
-      fs.unlinkSync(req.file.path);
-    }
-
     res.status(500).json({ error: 'Failed to update note' });
   }
 });
@@ -875,7 +801,7 @@ notesRouter.post('/:id/comments', auth, async (req: Request, res: Response) => {
 });
 
 // Summarize a note using AI - now user-specific
-notesRouter.get('/:id/summarize', auth, async (req: Request, res: Response) => {
+notesRouter.get('/:id/summarize', auth, aiRateLimiter, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const userId = req.user!.id;

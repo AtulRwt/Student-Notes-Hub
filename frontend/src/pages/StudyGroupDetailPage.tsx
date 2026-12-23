@@ -31,6 +31,7 @@ import type { Note } from '../types';
 import Avatar from '../components/shared/Avatar';
 import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import ErrorMessage from '../components/ui/ErrorMessage';
+import { sanitizeHttpUrl } from '../utils/urlValidation';
 
 interface StudyGroupMember {
   id: string;
@@ -1093,16 +1094,19 @@ const StudyGroupDetailPage: React.FC = () => {
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            {session.meetingUrl && (
-                              <a
-                                href={session.meetingUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-3 py-1.5 rounded-md text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white inline-flex items-center gap-1.5"
-                              >
-                                <FaExternalLinkAlt size={10} /> Join Meeting
-                              </a>
-                            )}
+                            {(() => {
+                              const safeMeetingUrl = sanitizeHttpUrl(session.meetingUrl);
+                              return safeMeetingUrl ? (
+                                <a
+                                  href={safeMeetingUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-3 py-1.5 rounded-md text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white inline-flex items-center gap-1.5"
+                                >
+                                  <FaExternalLinkAlt size={10} /> Join Meeting
+                                </a>
+                              ) : null;
+                            })()}
                             {canDelete && (
                               <button
                                 type="button"

@@ -4,6 +4,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useNotesStore } from '../../store/notesStore';
 import type { Note, ResourceType, Course } from '../../types';
 import { formatDate } from '../../utils/formatDate';
+import { highlightText } from '../../utils/highlightText';
 import { RESOURCE_COLORS, RESOURCE_TYPES } from '../../types';
 import Avatar from '../shared/Avatar';
 
@@ -40,43 +41,6 @@ interface NoteCardProps {
   note: Note;
   searchTerm?: string;
 }
-
-// Helper function to highlight search terms in text
-const highlightText = (text: string, searchTerm?: string) => {
-  if (!searchTerm || searchTerm.trim() === '') {
-    return text;
-  }
-  
-  // Handle quoted search terms
-  let termToUse = searchTerm;
-  if (searchTerm.startsWith('"') && searchTerm.endsWith('"')) {
-    termToUse = searchTerm.slice(1, -1);
-  }
-  
-  // Split search into terms
-  const terms = termToUse.trim().toLowerCase().split(/\s+/);
-  
-  // Replace each term in the text with a highlighted version
-  let highlightedText = text;
-  
-  terms.forEach(term => {
-    // Skip terms that are too short
-    if (term.length <= 1) return;
-    
-    // Create a regex that matches the term with case insensitivity
-    // Use word boundaries to match whole words only if the term is more than 3 characters
-    const regex = term.length > 3 
-      ? new RegExp(`\\b(${term})`, 'gi')
-      : new RegExp(`(${term})`, 'gi');
-    
-    highlightedText = highlightedText.replace(
-      regex, 
-      '<mark style="background-color: rgba(59, 130, 246, 0.2); color: #60a5fa; padding: 0 2px; border-radius: 2px;">$1</mark>'
-    );
-  });
-  
-  return highlightedText;
-};
 
 const NoteCard = ({ note, searchTerm }: NoteCardProps) => {
   const { isAuthenticated } = useAuthStore();
@@ -125,11 +89,11 @@ const NoteCard = ({ note, searchTerm }: NoteCardProps) => {
   
   // Highlighted title and description with search term
   const highlightedTitle = searchTerm 
-    ? <span dangerouslySetInnerHTML={{ __html: highlightText(note.title, searchTerm) }} />
+    ? highlightText(note.title, searchTerm)
     : note.title;
     
   const highlightedDescription = searchTerm
-    ? <span dangerouslySetInnerHTML={{ __html: highlightText(note.description, searchTerm) }} />
+    ? highlightText(note.description, searchTerm)
     : note.description;
   
   // Relevance score if provided by the search

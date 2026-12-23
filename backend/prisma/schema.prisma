@@ -16,6 +16,7 @@ model User {
   password     String?
   googleId     String?   @unique
   name         String
+  role         String    @default("user")
   profileImage String?
   bio          String?
   education    String?

@@ -1,6 +1,7 @@
 import { FaTwitter, FaLinkedin, FaGithub, FaEdit, FaSignOutAlt } from 'react-icons/fa';
 import type { User } from '../../types';
 import Avatar from '../shared/Avatar';
+import { sanitizeHttpUrl } from '../../utils/urlValidation';
 
 interface ProfileCardProps {
   user: User;
@@ -97,42 +98,49 @@ const ProfileCard = ({ user, onEdit, onLogout }: ProfileCardProps) => {
         )}
         
         {/* Social Links */}
-        {user.socialLinks && (
-          <div className="flex space-x-3 mt-4">
-            {user.socialLinks.twitter && (
-              <a 
-                href={user.socialLinks.twitter}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="glass-light p-2 rounded-full hover:bg-white/15 transition-colors"
-              >
-                <FaTwitter className="text-blue-400" />
-              </a>
-            )}
-            
-            {user.socialLinks.linkedin && (
-              <a 
-                href={user.socialLinks.linkedin}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="glass-light p-2 rounded-full hover:bg-white/15 transition-colors"
-              >
-                <FaLinkedin className="text-blue-400" />
-              </a>
-            )}
-            
-            {user.socialLinks.github && (
-              <a 
-                href={user.socialLinks.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="glass-light p-2 rounded-full hover:bg-white/15 transition-colors"
-              >
-                <FaGithub className="text-blue-400" />
-              </a>
-            )}
-          </div>
-        )}
+        {user.socialLinks && (() => {
+          const twitterUrl = sanitizeHttpUrl(user.socialLinks.twitter);
+          const linkedinUrl = sanitizeHttpUrl(user.socialLinks.linkedin);
+          const githubUrl = sanitizeHttpUrl(user.socialLinks.github);
+          if (!twitterUrl && !linkedinUrl && !githubUrl) return null;
+
+          return (
+            <div className="flex space-x-3 mt-4">
+              {twitterUrl && (
+                <a 
+                  href={twitterUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="glass-light p-2 rounded-full hover:bg-white/15 transition-colors"
+                >
+                  <FaTwitter className="text-blue-400" />
+                </a>
+              )}
+              
+              {linkedinUrl && (
+                <a 
+                  href={linkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="glass-light p-2 rounded-full hover:bg-white/15 transition-colors"
+                >
+                  <FaLinkedin className="text-blue-400" />
+                </a>
+              )}
+              
+              {githubUrl && (
+                <a 
+                  href={githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="glass-light p-2 rounded-full hover:bg-white/15 transition-colors"
+                >
+                  <FaGithub className="text-blue-400" />
+                </a>
+              )}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

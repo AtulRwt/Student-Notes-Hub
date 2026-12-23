@@ -28,6 +28,11 @@ const RegisterForm = () => {
   
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (formData.password.length < 8) {
+      toast.error('Password must be at least 8 characters long');
+      return;
+    }
     
     if (formData.password !== confirmPassword) {
       toast.error('Passwords do not match');
@@ -93,8 +98,8 @@ const RegisterForm = () => {
             onChange={handleChange}
             className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-2 w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
             required
-            placeholder="Choose a password"
-            minLength={6}
+            placeholder="Choose a password (min. 8 characters)"
+            minLength={8}
           />
         </div>
         
@@ -111,7 +116,7 @@ const RegisterForm = () => {
             className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-2 w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
             required
             placeholder="Confirm your password"
-            minLength={6}
+            minLength={8}
           />
         </div>
         
