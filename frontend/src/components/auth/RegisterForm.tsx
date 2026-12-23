@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import type { RegisterData } from '../../types';
+import GoogleAuthButton from './GoogleAuthButton';
 
 const RegisterForm = () => {
   const navigate = useNavigate();
@@ -122,6 +123,8 @@ const RegisterForm = () => {
           >
             {isLoading ? 'Creating account...' : 'Register'}
           </button>
+
+          <GoogleAuthButton text="signup_with" />
           
           <div className="text-center text-sm text-light">
             Already have an account?{' '}

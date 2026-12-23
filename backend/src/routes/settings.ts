@@ -137,6 +137,12 @@ settingsRouter.patch('/account', async (req, res) => {
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
       }
+
+      if (!user.password) {
+        return res.status(400).json({
+          error: 'This account uses Google Sign-In and does not have a password to change.'
+        });
+      }
       
       console.log('Debug - Password verification:');
       console.log('- Stored password length:', user.password.length);

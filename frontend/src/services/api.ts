@@ -83,6 +83,12 @@ export const authAPI = {
     return response.data;
   },
 
+  // Login or register with Google ID token
+  googleLogin: async (credential: string): Promise<AuthResponse> => {
+    const response = await api.post<AuthResponse>('/auth/google', { credential });
+    return response.data;
+  },
+
   // Get current user
   getCurrentUser: async (): Promise<{ user: AuthResponse['user'] }> => {
     const response = await api.get<{ user: AuthResponse['user'] }>('/auth/me');

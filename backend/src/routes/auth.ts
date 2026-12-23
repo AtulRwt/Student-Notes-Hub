@@ -7,6 +7,7 @@ import multer from 'multer';
 import { auth } from '../middleware/auth';
 import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import cloudinary from '../config/cloudinary';
+import { OAuth2Client } from 'google-auth-library';
 
 export const authRouter = express.Router();
 
@@ -38,6 +39,10 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string()
+});
+
+const googleAuthSchema = z.object({
+  credential: z.string().min(1)
 });
 
 // Register a new user
@@ -112,6 +117,12 @@ authRouter.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
+    if (!user.password) {
+      return res.status(401).json({
+        error: 'This account uses Google Sign-In. Please continue with Google.'
+      });
+    }
+
     // Compare passwords
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
@@ -135,6 +146,87 @@ authRouter.post('/login', async (req, res) => {
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ error: 'Failed to login' });
+  }
+});
+
+// Google Sign-In / Sign-Up (ID token verification)
+authRouter.post('/google', async (req, res) => {
+  try {
+    const validInput = googleAuthSchema.safeParse(req.body);
+    if (!validInput.success) {
+      return res.status(400).json({ error: 'Missing Google credential' });
+    }
+
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      console.error('GOOGLE_CLIENT_ID is not configured');
+      return res.status(500).json({ error: 'Google auth is not configured on the server' });
+    }
+
+    const googleClient = new OAuth2Client(clientId);
+    const ticket = await googleClient.verifyIdToken({
+      idToken: validInput.data.credential,
+      audience: clientId
+    });
+
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email || !payload.sub) {
+      return res.status(401).json({ error: 'Invalid Google token' });
+    }
+
+    if (!payload.email_verified) {
+      return res.status(401).json({ error: 'Google email is not verified' });
+    }
+
+    const { sub: googleId, email, name, picture } = payload;
+
+    // Find existing user by googleId or email (auto-link verified Google emails)
+    let user = await prisma.user.findFirst({
+      where: {
+        OR: [{ googleId }, { email }]
+      }
+    });
+
+    if (user) {
+      const updateData: { googleId?: string; profileImage?: string } = {};
+      if (!user.googleId) {
+        updateData.googleId = googleId;
+      }
+      if (!user.profileImage && picture) {
+        updateData.profileImage = picture;
+      }
+      if (Object.keys(updateData).length > 0) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: updateData
+        });
+      }
+    } else {
+      user = await prisma.user.create({
+        data: {
+          email,
+          googleId,
+          name: name || email.split('@')[0],
+          profileImage: picture || null,
+          password: null
+        }
+      });
+    }
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email },
+      process.env.JWT_SECRET || 'default-secret',
+      { expiresIn: '7d' }
+    );
+
+    const { password: _, ...userWithoutPassword } = user;
+    res.json({
+      user: userWithoutPassword,
+      token
+    });
+  } catch (error) {
+    console.error('Google auth error:', error);
+    res.status(401).json({ error: 'Google authentication failed' });
   }
 });
 

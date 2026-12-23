@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import type { LoginData } from '../../types';
+import GoogleAuthButton from './GoogleAuthButton';
 
 const LoginForm = () => {
   const navigate = useNavigate();
@@ -76,6 +77,8 @@ const LoginForm = () => {
           >
             {isLoading ? 'Logging in...' : 'Login'}
           </button>
+
+          <GoogleAuthButton text="continue_with" />
           
           <div className="text-center text-sm text-light">
             Don't have an account?{' '}

@@ -20,6 +20,7 @@ interface AuthState {
   error: string | null;
   showOnboarding: boolean;
   login: (data: LoginData) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   updateProfile: (data: ProfileUpdateData) => Promise<User>;
   logout: () => void;
@@ -67,6 +68,28 @@ export const useAuthStore = create<AuthState>()(
           set({
             isLoading: false,
             error: error.response?.data?.error || 'Login failed'
+          });
+          throw error;
+        }
+      },
+
+      loginWithGoogle: async (credential: string) => {
+        set({ isLoading: true, error: null });
+        try {
+          const response = await authAPI.googleLogin(credential);
+          localStorage.setItem('token', response.token);
+          const needsOnboarding = !(response.user as any).onboardingCompleted;
+          set({
+            user: response.user,
+            token: response.token,
+            isAuthenticated: true,
+            isLoading: false,
+            showOnboarding: needsOnboarding
+          });
+        } catch (error: any) {
+          set({
+            isLoading: false,
+            error: error.response?.data?.error || 'Google login failed'
           });
           throw error;
         }
