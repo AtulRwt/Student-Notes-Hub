@@ -23,6 +23,7 @@ import apiClient from '../api/axios';
 import AcademicPortfolio from '../components/profile/AcademicPortfolio';
 import StudyGroups from '../components/profile/StudyGroups';
 import ResourceCollections from '../components/profile/ResourceCollections';
+import SocialLinks from '../components/profile/SocialLinks';
 import { sanitizeHttpUrl } from '../utils/urlValidation';
 
 // Extended User type with additional properties
@@ -267,6 +268,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                       <span>Joined {new Date(user.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
+                  <SocialLinks socialLinks={user.socialLinks} className="mt-3" />
                 </div>
                 
                 <div className="mt-4 md:mt-0 flex items-start justify-end">

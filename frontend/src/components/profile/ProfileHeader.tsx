@@ -3,6 +3,7 @@ import Avatar from '../shared/Avatar';
 import ConnectButton from '../social/ConnectButton';
 import FollowButton from '../social/FollowButton';
 import { useNetworkStore } from '../../store/networkStore';
+import SocialLinks from './SocialLinks';
 
 interface ProfileHeaderProps {
   id: string;
@@ -10,6 +11,7 @@ interface ProfileHeaderProps {
   email?: string;
   bio: string | null | undefined;
   profileImage: string | null | undefined;
+  socialLinks?: Record<string, string> | null;
   isCurrentUser: boolean;
   _count?: {
     notes: number;
@@ -25,6 +27,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   email,
   bio,
   profileImage,
+  socialLinks,
   isCurrentUser,
   _count,
   onProfileUpdate
@@ -58,6 +61,11 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           {bio && (
             <p className="mb-4 text-sm md:text-base">{bio}</p>
           )}
+
+          <SocialLinks
+            socialLinks={socialLinks}
+            className="justify-center md:justify-start mb-4"
+          />
           
           <div className="flex flex-wrap justify-center md:justify-start gap-4 mb-2">
             <div className="text-center">

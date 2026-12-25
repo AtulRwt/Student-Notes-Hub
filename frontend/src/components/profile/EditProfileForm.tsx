@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { FaSave, FaTimes, FaUpload } from 'react-icons/fa';
 import { useAuthStore } from '../../store/authStore';
 import Avatar from '../shared/Avatar';
@@ -122,11 +123,14 @@ const EditProfileForm = ({ onCancel, onSuccess }: EditProfileFormProps) => {
         socialLinks: formData.socialLinks,
         profileImage: formData.profileImage
       });
-      
+
+      toast.success('Profile updated successfully!');
       onSuccess();
     } catch (err: any) {
       console.error('Error updating profile:', err);
-      setError(err.response?.data?.error || 'Failed to update profile');
+      const errorMessage = err.response?.data?.error || 'Failed to update profile';
+      setError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }

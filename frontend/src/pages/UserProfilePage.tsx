@@ -145,6 +145,7 @@ const UserProfilePage = () => {
         email={user.email}
         bio={user.bio}
         profileImage={user.profileImage}
+        socialLinks={user.socialLinks}
         isCurrentUser={isCurrentUser}
         _count={user._count}
         onProfileUpdate={setUser}
