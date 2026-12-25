@@ -12,9 +12,11 @@ const SettingsPage: React.FC = () => {
   const { user, setUser, retriggerOnboarding } = useAuthStore();
   const {
     appearance,
+    hasPassword,
     isLoading: isSettingsLoading,
     isLoaded,
     fetchSettings,
+    setHasPassword,
     updateAppearance
   } = useSettingsStore();
 
@@ -87,7 +89,7 @@ const SettingsPage: React.FC = () => {
     // Enhanced password validation
     if (newPassword || oldPassword || confirmPassword) {
       // Check if all required password fields are filled
-      if (!oldPassword) {
+      if (hasPassword && !oldPassword) {
         toast.error('Please enter your current password');
         return;
       }
@@ -115,7 +117,7 @@ const SettingsPage: React.FC = () => {
       }
 
       // Check if new password is different from old password
-      if (newPassword === oldPassword) {
+      if (hasPassword && newPassword === oldPassword) {
         toast.error('New password must be different from current password');
         return;
       }
@@ -126,7 +128,7 @@ const SettingsPage: React.FC = () => {
       // Prepare data for API call
       const updateData: {
         email?: string;
-        password?: { oldPassword: string; newPassword: string };
+        password?: { oldPassword?: string; newPassword: string };
       } = {};
 
       // Only include email if it's different from current user email
@@ -135,11 +137,10 @@ const SettingsPage: React.FC = () => {
       }
 
       // Only include password if fields are filled
-      if (oldPassword && newPassword && confirmPassword) {
-        updateData.password = {
-          oldPassword,
-          newPassword
-        };
+      if (newPassword && confirmPassword && (!hasPassword || oldPassword)) {
+        updateData.password = hasPassword
+          ? { oldPassword, newPassword }
+          : { newPassword };
       }
 
       // Only make API call if there are changes
@@ -158,6 +159,7 @@ const SettingsPage: React.FC = () => {
 
         // Reset password fields on success
         if (updateData.password) {
+          setHasPassword(true);
           setOldPassword('');
           setNewPassword('');
           setConfirmPassword('');
@@ -199,7 +201,7 @@ const SettingsPage: React.FC = () => {
 
   if (!isLoaded && isSettingsLoading) {
     return (
-      <div className="container mx-auto py-8 px-4 max-w-5xl flex justify-center items-center min-h-[50vh]">
+      <div className="w-full py-6 px-4 sm:px-6 flex justify-center items-center min-h-[50vh]">
         <div className="flex flex-col items-center">
           <FaSpinner className="animate-spin text-blue-500 text-4xl mb-4" />
           <p className="text-light">Loading settings...</p>
@@ -209,7 +211,7 @@ const SettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="container mx-auto py-8 px-4 max-w-5xl">
+    <div className="w-full py-6 px-4 sm:px-6">
       <div className="glass rounded-xl p-6 mb-8">
         <h1 className="text-2xl font-bold gradient-text mb-6">Account Settings</h1>
 
@@ -263,47 +265,53 @@ const SettingsPage: React.FC = () => {
                     />
                   </div>
 
-                  <h3 className="text-lg font-semibold mt-8 mb-1">Change Password</h3>
+                  <h3 className="text-lg font-semibold mt-8 mb-1">
+                    {hasPassword ? 'Change Password' : 'Set Password'}
+                  </h3>
                   <p className="text-sm text-light/70 mb-4">
-                    Passwords are securely stored with encryption. Make sure your current password is correct and your new password is at least 8 characters long.
+                    {hasPassword
+                      ? 'Passwords are securely stored with encryption. Make sure your current password is correct and your new password is at least 8 characters long.'
+                      : 'Your account uses Google Sign-In and does not have a password yet. Set a password below (at least 8 characters) to also sign in with your email and password.'}
                   </p>
 
-                  <div className="mb-4">
-                    <label htmlFor="currentPassword" className="block text-sm font-medium mb-1">
-                      Current Password
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showOldPassword ? "text" : "password"}
-                        id="currentPassword"
-                        value={oldPassword}
-                        onChange={(e) => {
-                          setOldPassword(e.target.value);
-                          // Clear error when user starts typing
-                          if (passwordError) setPasswordError(null);
-                        }}
-                        className={`w-full bg-dark-lighter border ${passwordError ? 'border-red-500' : 'border-dark-accent'
-                          } rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowOldPassword(!showOldPassword)}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-300"
-                      >
-                        {showOldPassword ? <FaEyeSlash /> : <FaEye />}
-                      </button>
-                    </div>
-                    {passwordError && (
-                      <div className="glass p-3 rounded-md bg-red-900/20 border border-red-500/30 text-red-400 text-sm mb-4">
-                        <p className="flex items-center">
-                          <FaTimes className="mr-2 flex-shrink-0" /> {passwordError}
-                        </p>
-                        <p className="mt-1 text-xs">
-                          Note: This could happen if your current password is incorrect or if there was a problem with the password update process.
-                        </p>
+                  {hasPassword && (
+                    <div className="mb-4">
+                      <label htmlFor="currentPassword" className="block text-sm font-medium mb-1">
+                        Current Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showOldPassword ? "text" : "password"}
+                          id="currentPassword"
+                          value={oldPassword}
+                          onChange={(e) => {
+                            setOldPassword(e.target.value);
+                            // Clear error when user starts typing
+                            if (passwordError) setPasswordError(null);
+                          }}
+                          className={`w-full bg-dark-lighter border ${passwordError ? 'border-red-500' : 'border-dark-accent'
+                            } rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-500`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowOldPassword(!showOldPassword)}
+                          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-300"
+                        >
+                          {showOldPassword ? <FaEyeSlash /> : <FaEye />}
+                        </button>
                       </div>
-                    )}
-                  </div>
+                      {passwordError && (
+                        <div className="glass p-3 rounded-md bg-red-900/20 border border-red-500/30 text-red-400 text-sm mb-4">
+                          <p className="flex items-center">
+                            <FaTimes className="mr-2 flex-shrink-0" /> {passwordError}
+                          </p>
+                          <p className="mt-1 text-xs">
+                            Note: This could happen if your current password is incorrect or if there was a problem with the password update process.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mb-4">
                     <label htmlFor="newPassword" className="block text-sm font-medium mb-1">

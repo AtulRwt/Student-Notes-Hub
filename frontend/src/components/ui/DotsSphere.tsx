@@ -16,10 +16,27 @@ interface Link {
 }
 
 // Theme tokens (match tailwind.config.js).
-const GOLD = [212, 178, 106];
-const GOLD_LIGHT = [226, 200, 140];
-const INDIGO = [127, 139, 232];
-const INDIGO_LIGHT = [154, 164, 240];
+const DARK_THEME_COLORS = {
+  gold: [212, 178, 106],
+  goldAccent: [226, 200, 140],
+  indigo: [127, 139, 232],
+  indigoAccent: [154, 164, 240],
+  coreInner: 'rgba(127, 139, 232, 0.10)',
+  coreMid: 'rgba(212, 178, 106, 0.045)',
+  linkBaseAlpha: 0.06,
+  linkDepthAlpha: 0.12,
+};
+
+const LIGHT_THEME_COLORS = {
+  gold: [180, 83, 9],      // amber-700
+  goldAccent: [217, 119, 6], // amber-600
+  indigo: [67, 56, 202],   // indigo-700
+  indigoAccent: [99, 102, 241], // indigo-500
+  coreInner: 'rgba(99, 102, 241, 0.10)',
+  coreMid: 'rgba(217, 119, 6, 0.07)',
+  linkBaseAlpha: 0.14,
+  linkDepthAlpha: 0.20,
+};
 
 /**
  * A 3D sphere built from dots, rendered on a transparent canvas.
@@ -76,7 +93,7 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
     let rotation = 0;
     let tilt = 0.42;
     let raf = 0;
-    let t0 = performance.now();
+    const t0 = performance.now();
 
     // Per-dot spring state (jello wobble toward cursor).
     const springs = points.map(() => ({ x: 0, y: 0, vx: 0, vy: 0, s: 0 }));
@@ -128,7 +145,7 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
 
       const cx = width / 2;
       const cy = height / 2;
-      const scale = Math.min(width, height) * 0.56 * breathe;
+      const scale = Math.min(width, height) * 0.40 * breathe;
 
       const projected: { sx: number; sy: number; depth: number; idx: number }[] = [];
 
@@ -145,10 +162,13 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
         });
       });
 
+      const isLight = document.documentElement.classList.contains('light-theme');
+      const palette = isLight ? LIGHT_THEME_COLORS : DARK_THEME_COLORS;
+
       // ── Core glow (drawn first, beneath everything) ──
       const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, scale * 1.1);
-      core.addColorStop(0, 'rgba(127, 139, 232, 0.10)');
-      core.addColorStop(0.45, 'rgba(212, 178, 106, 0.045)');
+      core.addColorStop(0, palette.coreInner);
+      core.addColorStop(0.45, palette.coreMid);
       core.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = core;
       ctx.fillRect(0, 0, width, height);
@@ -166,10 +186,10 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
 
         const depth = (pa.depth + pb.depth) / 2;
         const fade = 1 - d / LINK_MAX;
-        const alpha = fade * (0.06 + depth * 0.12);
+        const alpha = fade * (palette.linkBaseAlpha + depth * palette.linkDepthAlpha);
         if (alpha <= 0.01) continue;
 
-        const col = mix(INDIGO_LIGHT, GOLD_LIGHT, depth);
+        const col = mix(palette.indigoAccent, palette.goldAccent, depth);
         ctx.strokeStyle = `rgba(${col[0] | 0}, ${col[1] | 0}, ${col[2] | 0}, ${alpha})`;
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -222,7 +242,7 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
         const r = (1.0 + pt.depth * 1.9) * (1 + sp.s * 0.4);
         const front = pt.depth > 0.55;
 
-        const col = front ? mix(GOLD, GOLD_LIGHT, pt.depth) : INDIGO;
+        const col = front ? mix(palette.gold, palette.goldAccent, pt.depth) : palette.indigo;
 
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -242,12 +262,18 @@ const DotsSphere = ({ className }: DotsSphereProps) => {
     resize();
     draw();
 
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => resize())
+      : null;
+    resizeObserver?.observe(canvas);
+
     canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerleave', onLeave);
     window.addEventListener('resize', resize);
 
     return () => {
       cancelAnimationFrame(raf);
+      resizeObserver?.disconnect();
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerleave', onLeave);
       window.removeEventListener('resize', resize);

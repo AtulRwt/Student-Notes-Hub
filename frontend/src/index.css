@@ -11,8 +11,16 @@
 
   /* Form controls and code elements do not inherit font-family from body;
      set them explicitly so *every* on-screen text uses the UI face. */
-  input, select, textarea, button, optgroup, option,
-  code, pre, kbd, samp {
+  input,
+  select,
+  textarea,
+  button,
+  optgroup,
+  option,
+  code,
+  pre,
+  kbd,
+  samp {
     font-family: inherit;
   }
 
@@ -28,19 +36,23 @@
     height: 1px;
     background: linear-gradient(to right, var(--rule-from, #3B352B), transparent);
   }
-  
+
+
   h1 {
     @apply text-3xl font-bold mb-4 text-light;
   }
-  
+
+
   h2 {
     @apply text-2xl font-bold mb-3 text-light;
   }
-  
+
+
   h3 {
     @apply text-xl font-bold mb-2 text-light;
   }
-  
+
+
   /* Light theme styles - simplified to mostly change background */
   .light-theme {
     --color-background: #f9fafb;
@@ -49,7 +61,8 @@
     --color-border: #e5e7eb;
     --color-accent: #6b7280;
   }
-  
+
+
   /* Dark theme is the default */
   :root {
     --color-background: #121212;
@@ -58,30 +71,33 @@
     --color-border: #2d2d2d;
     --color-accent: #3f3f3f;
   }
-  
+
+
   /* Apply CSS variables to elements - comprehensive light mode */
   .light-theme body {
     @apply bg-gray-50 text-gray-900;
   }
-  
+
+
   /* Text color for light mode */
-  .light-theme h1, .light-theme h2, .light-theme h3 {
+  .light-theme h1,
+  .light-theme h2,
+  .light-theme h3 {
     @apply text-gray-900;
   }
-  
+
+
   .light-theme p {
     @apply text-gray-700;
   }
-  
-  .light-theme span {
-    @apply text-gray-700;
-  }
-  
-  /* Links in light mode */
-  .light-theme a {
+
+
+  /* Links in light mode (avoid overriding button/badge links) */
+  .light-theme a:not([class*="bg-"]):not([class*="text-"]) {
     @apply text-blue-600 hover:text-blue-700;
   }
-  
+
+
   /* High-contrast mode */
   .high-contrast {
     --color-foreground: #ffffff;
@@ -89,26 +105,35 @@
     --color-border: #ffffff;
     --color-accent: #ffff00;
   }
-  
+
+
   .high-contrast body {
     @apply bg-black text-white;
   }
-  
-  .high-contrast a, .high-contrast button {
+
+
+  .high-contrast a,
+  .high-contrast button {
     @apply text-yellow-300 underline;
   }
-  
-  .high-contrast h1, .high-contrast h2, .high-contrast h3 {
+
+
+  .high-contrast h1,
+  .high-contrast h2,
+  .high-contrast h3 {
     @apply text-white;
   }
-  
-  .high-contrast .glass, .high-contrast .glass-light {
+
+
+  .high-contrast .glass,
+  .high-contrast .glass-light {
     background-color: rgba(0, 0, 0, 0.95);
     border: 2px solid white;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  
+
+
   /* Reduced motion for accessibility */
   .reduced-motion * {
     animation-duration: 0.001ms !important;
@@ -122,87 +147,193 @@
   .btn {
     @apply px-4 py-2 rounded-md shadow-sm font-medium transition-colors;
   }
-  
+
+
   .btn-primary {
     @apply bg-primary-700 text-light hover:bg-primary-800;
   }
-  
+
+
   .btn-secondary {
     @apply bg-dark-lighter text-light border border-dark-accent hover:bg-dark-light;
   }
-  
+
+
   .btn-danger {
     @apply bg-red-600 text-white hover:bg-red-700;
   }
-  
+
+
   .input {
     @apply bg-dark-lighter border border-dark-accent rounded-md px-3 py-2 w-full text-light focus:outline-none focus:ring-2 focus:ring-primary-700 focus:border-transparent;
   }
-  
+
+
   .card {
     @apply bg-dark-lighter rounded-lg shadow-md p-4 mb-4 text-light;
   }
-  
+
+
   /* Light theme component variants */
   .light-theme .btn-secondary {
     @apply bg-white border border-gray-300 hover:bg-gray-100 text-gray-900;
   }
-  
+
+
   .light-theme .btn-primary {
     @apply bg-blue-600 hover:bg-blue-700 text-white;
   }
-  
+
+
   /* Adjust input fields for light mode */
   .light-theme .input {
     @apply bg-white border border-gray-300 text-gray-900 focus:ring-blue-500;
   }
-  
+
+
   /* Cards in light mode - use light background */
   .light-theme .card {
     @apply bg-white text-gray-900 border border-gray-200;
   }
-  
+
+
   /* Additional light theme overrides */
-  .light-theme .text-light {
+  .light-theme .text-light,
+  .light-theme .text-paper,
+  .light-theme .text-paper-bright {
     @apply text-gray-900;
   }
-  
-  .light-theme .text-light-darker {
+
+
+  .light-theme .text-light-darker,
+  .light-theme .text-paperdim,
+  .light-theme [class*="text-paperdim"] {
     @apply text-gray-600;
   }
-  
+
+
+  .light-theme .text-light\/90 {
+    color: rgba(17, 24, 39, 0.9);
+  }
+
+  .light-theme .text-light\/80 {
+    color: rgba(31, 41, 55, 0.85);
+  }
+
+  .light-theme .text-light\/70 {
+    color: rgba(55, 65, 81, 0.8);
+  }
+
+  .light-theme .text-light\/60 {
+    color: rgba(75, 85, 99, 0.8);
+  }
+
+  .light-theme .text-light\/50 {
+    color: rgba(107, 114, 128, 0.85);
+  }
+
+  .light-theme .hover\:text-white:hover {
+    color: #111827;
+  }
+
+  .light-theme .text-gold,
+  .light-theme .text-gold-light {
+    color: #b45309;
+  }
+
+  .light-theme .text-indigo-light {
+    color: #4338ca;
+  }
+
+  .light-theme .text-blue-400 {
+    color: #2563eb;
+  }
+
+  .light-theme .text-blue-300 {
+    color: #1d4ed8;
+  }
+
+  .light-theme .text-yellow-400 {
+    color: #a16207;
+  }
+
+  .light-theme .home-hero-gradient {
+    background-image: linear-gradient(to right, #b45309, #1d4ed8, #4338ca);
+  }
+
+  .light-theme [class*="bg-gradient-to-"] svg {
+    color: #ffffff;
+  }
+
+
+  .light-theme [class~="bg-indigo"].text-ink,
+  .light-theme [class~="bg-indigo"] [class*="text-white"],
+  .light-theme [class~="bg-blue-600"],
+  .light-theme [class~="bg-blue-600"] span,
+  .light-theme [class~="bg-red-500"],
+  .light-theme [class~="bg-indigo"][class*="text-white"] {
+    color: #ffffff;
+  }
+
   .light-theme .text-accent {
-    @apply text-gray-500;
+    color: #6b7280;
   }
-  
-  .light-theme .bg-dark {
-    @apply bg-white;
+
+
+  .light-theme .bg-dark,
+  .light-theme .bg-ink {
+    background-color: #f9fafb;
   }
-  
-  .light-theme .bg-dark-lighter {
-    @apply bg-gray-50;
+
+
+  .light-theme [class*="bg-ink/"] {
+    background-color: rgba(255, 255, 255, 0.92);
   }
-  
-  .light-theme .bg-dark-light {
-    @apply bg-gray-100;
+
+  .light-theme .bg-dark-lighter,
+  .light-theme [class*="bg-dark-lighter"],
+  .light-theme .bg-ink-light,
+  .light-theme [class*="bg-ink-light"] {
+    background-color: #ffffff;
   }
-  
+
+
+  .light-theme .bg-dark-light,
+  .light-theme [class*="bg-dark-light"],
+  .light-theme .bg-ink-lighter,
+  .light-theme [class*="bg-ink-lighter"],
+  .light-theme [class*="hover:bg-ink-light"]:hover {
+    background-color: #f3f4f6;
+  }
+
+
   .light-theme .bg-dark-medium {
-    @apply bg-gray-200;
+    background-color: #e5e7eb;
   }
-  
-  .light-theme .border-dark-accent {
-    @apply border-gray-300;
+
+
+  .light-theme .border-dark-accent,
+  .light-theme .border-line,
+  .light-theme [class*="border-line"] {
+    border-color: #e5e7eb;
   }
-  
+
+  .light-theme .rule {
+    --rule-from: #d1d5db;
+  }
+
+
   /* Navbar in light mode */
   .light-theme nav.glass {
-    @apply border-gray-200;
+    border-color: #e5e7eb;
+    background-color: rgba(255, 255, 255, 0.9);
   }
-  
+
+
   /* Footer in light mode */
   .light-theme footer {
-    @apply border-gray-200;
+    border-color: #e5e7eb;
+    background-color: #ffffff;
   }
 }
 
@@ -235,11 +366,43 @@
 }
 
 .light-theme .glass-light {
-  background-color: rgba(249, 250, 251, 0.9);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.05);
+  background-color: rgba(249, 250, 251, 0.95);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.06);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+/* Light theme messaging widget surfaces */
+.light-theme .messaging-surface {
+  background-color: #ffffff;
+  border-color: #e5e7eb;
+  color: #111827;
+}
+
+.light-theme .messaging-surface-alt {
+  background-color: #f3f4f6;
+  border-color: #e5e7eb;
+}
+
+.light-theme .messaging-body {
+  background-color: #f9fafb;
+}
+
+.light-theme .messaging-bubble-other {
+  background-color: #e5e7eb;
+  color: #111827;
+}
+
+
+.light-theme .messaging-surface [class*="text-white"] {
+  color: #111827;
+}
+
+
+.light-theme .messaging-surface [class*="bg-indigo"],
+.light-theme .messaging-surface [class*="bg-red-500"] {
+  color: #ffffff;
 }
 
 /* Light theme specific component styles */
@@ -335,6 +498,7 @@
     opacity: 0;
     transform: translateY(-10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -351,6 +515,7 @@
     opacity: 0;
     transform: translateX(-20px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -366,6 +531,7 @@
     opacity: 0;
     transform: scale(0.9);
   }
+
   to {
     opacity: 1;
     transform: scale(1);
@@ -377,9 +543,13 @@
 }
 
 @keyframes glow {
-  0%, 100% {
+
+
+  0%,
+  100% {
     box-shadow: 0 0 5px rgba(59, 130, 246, 0.5);
   }
+
   50% {
     box-shadow: 0 0 20px rgba(59, 130, 246, 0.8);
   }
@@ -417,61 +587,78 @@
 }
 
 @layer utilities {
+
   /* Add custom animation for the ping effect */
   .animate-ping-once {
     animation: ping-once 1s cubic-bezier(0, 0, 0.2, 1);
   }
 
   @keyframes ping-once {
-    75%, 100% {
+
+
+    75%,
+    100% {
       transform: scale(1.5);
       opacity: 0;
     }
   }
-  
+
+
   /* Hide scrollbar but allow scrolling */
   .no-scrollbar {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none;
+    /* IE and Edge */
+    scrollbar-width: none;
+    /* Firefox */
   }
-  
+
+
   .no-scrollbar::-webkit-scrollbar {
-    display: none; /* Chrome, Safari and Opera */
+    display: none;
+    /* Chrome, Safari and Opera */
   }
-  
+
+
   /* Custom scrollbar for chat */
   .custom-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
   }
-  
+
+
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
   }
-  
+
+
   .custom-scrollbar::-webkit-scrollbar-track {
     background: transparent;
   }
-  
+
+
   .custom-scrollbar::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.1);
     border-radius: 10px;
     transition: background 0.2s;
   }
-  
+
+
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.2);
   }
-  
+
+
   /* Light theme custom scrollbar */
   .light-theme .custom-scrollbar {
     scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
   }
-  
+
+
   .light-theme .custom-scrollbar::-webkit-scrollbar-thumb {
     background: rgba(0, 0, 0, 0.2);
   }
-  
+
+
   .light-theme .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: rgba(0, 0, 0, 0.3);
   }

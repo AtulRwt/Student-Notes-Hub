@@ -22,12 +22,14 @@ interface SettingsState {
   notifications: NotificationSettings;
   appearance: AppearanceSettings;
   security: SecuritySettings;
+  hasPassword: boolean;
   isLoaded: boolean;
   isLoading: boolean;
   error: string | null;
   
   // Actions
   fetchSettings: () => Promise<void>;
+  setHasPassword: (hasPassword: boolean) => void;
   updateNotifications: (settings: Partial<NotificationSettings>) => Promise<void>;
   updateAppearance: (settings: Partial<AppearanceSettings>) => Promise<void>;
   updateSecurity: (settings: Partial<SecuritySettings>) => Promise<void>;
@@ -54,10 +56,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     loginAlerts: true,
     sessionTimeout: '1 hour'
   },
+  hasPassword: true,
   isLoaded: false,
   isLoading: false,
   error: null,
   
+  setHasPassword: (hasPassword: boolean) => set({ hasPassword }),
+
   fetchSettings: async () => {
     set({ isLoading: true, error: null });
     
@@ -69,6 +74,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           notifications: settings.notifications,
           appearance: settings.appearance,
           security: settings.security,
+          hasPassword: settings.hasPassword ?? true,
           isLoaded: true
         });
         

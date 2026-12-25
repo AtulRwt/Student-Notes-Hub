@@ -360,7 +360,7 @@ export const settingsAPI = {
   // Update account settings with better error handling
   updateAccount: async (data: {
     email?: string;
-    password?: { oldPassword: string; newPassword: string }
+    password?: { oldPassword?: string; newPassword: string }
   }): Promise<any> => {
     try {
       // Log what we're trying to update (without revealing actual passwords)

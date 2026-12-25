@@ -63,7 +63,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
   };
   const [isLoadingNotes, setIsLoadingNotes] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Cast the user to ExtendedUser with default values for the new fields
   const user = authUser as ExtendedUser;
   if (user) {
@@ -71,14 +71,14 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
     user.website = user.website || '';
     user.createdAt = user.createdAt || new Date().toISOString();
   }
-  
+
   useEffect(() => {
     // Fetch all user's notes
     fetchNotes();
     // Fetch connection requests
     fetchConnectionRequests();
   }, [fetchNotes, fetchConnectionRequests]);
-  
+
   useEffect(() => {
     // Filter notes by current user
     if (notes.length > 0 && user) {
@@ -86,10 +86,10 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
       setUserNotes(filteredNotes);
     }
   }, [notes, user]);
-  
+
   useEffect(() => {
     if (!user) return;
-    
+
     const fetchUserNotes = async () => {
       setIsLoadingNotes(true);
       try {
@@ -103,26 +103,26 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
         setIsLoadingNotes(false);
       }
     };
-    
+
     fetchUserNotes();
   }, [user]);
-  
+
   // Add an effect to periodically refresh the user profile data
   useEffect(() => {
     if (!user) return;
-    
+
     // Refresh the user profile data immediately when the component mounts
     refreshUserProfile();
-    
+
     // Set up an interval to refresh the profile data every 3 minutes instead of 30 seconds
     const intervalId = setInterval(() => {
       refreshUserProfile();
     }, 180000);
-    
+
     // Clean up the interval when the component unmounts
     return () => clearInterval(intervalId);
   }, [user?.id]);
-  
+
   // Add an effect to listen for the custom event
   useEffect(() => {
     const handleProfileUpdate = (event: any) => {
@@ -139,26 +139,26 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
         console.log("Profile updated from event:", event.detail);
       }
     };
-    
+
     // Add event listener
     window.addEventListener('current-user-profile-updated', handleProfileUpdate);
-    
+
     // Clean up
     return () => {
       window.removeEventListener('current-user-profile-updated', handleProfileUpdate);
     };
   }, [user, setUser]);
-  
+
   const handleLogout = () => {
     logout();
     toast.success('Logged out successfully');
     navigate('/');
   };
-  
+
   // Modify the refreshUserProfile function to be more robust
   const refreshUserProfile = async () => {
     if (!user) return;
-    
+
     try {
       const response = await apiClient.get(`/api/users/${user.id}`);
       // Make sure the response includes the _count field
@@ -193,7 +193,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
 
   if (error || !user) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="w-full px-4 sm:px-6 py-6">
         <ErrorMessage
           title="Error Loading Profile"
           message={error || 'Could not load your profile'}
@@ -201,29 +201,29 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
       </div>
     );
   }
-  
+
   const handleEditSuccess = () => {
     setIsEditing(false);
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
+    <div className="w-full px-4 sm:px-6 py-6">
       {isEditing ? (
-        <EditProfileForm 
-          onCancel={() => setIsEditing(false)} 
-          onSuccess={handleEditSuccess} 
+        <EditProfileForm
+          onCancel={() => setIsEditing(false)}
+          onSuccess={handleEditSuccess}
         />
       ) : (
         <>
           <div className="glass relative overflow-hidden rounded-xl mb-6">
             {/* Cover Photo Background */}
             <div className="absolute inset-0 bg-gradient-to-br from-blue-900/40 to-purple-900/40 h-32 w-full"></div>
-            
+
             <div className="relative pt-36 px-6 pb-6">
               {/* Profile Image - Positioned to overlap the cover photo */}
               <div className="absolute top-16 left-6">
                 <div className="relative">
-                  <Avatar 
+                  <Avatar
                     src={user.profileImage}
                     alt={user.name}
                     size="xl"
@@ -232,12 +232,12 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                   <div className="absolute bottom-0 right-0 bg-green-500 w-4 h-4 rounded-full border-2 border-dark"></div>
                 </div>
               </div>
-              
+
               <div className="flex flex-col md:flex-row justify-between">
                 <div className="ml-32 md:ml-0">
                   <h1 className="text-2xl font-bold mt-10">{user.name}</h1>
                   <p className="text-light/70">{user.email}</p>
-                  
+
                   {/* User metadata */}
                   <div className="flex flex-wrap gap-3 mt-2">
                     {user.education && (
@@ -270,7 +270,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                   </div>
                   <SocialLinks socialLinks={user.socialLinks} className="mt-3" />
                 </div>
-                
+
                 <div className="mt-4 md:mt-0 flex items-start justify-end">
                   <button
                     onClick={() => setIsEditing(true)}
@@ -280,14 +280,14 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                   </button>
                 </div>
               </div>
-              
+
               {/* Bio section */}
               {user.bio && (
                 <div className="mt-4 glass-light p-4 rounded-lg">
                   <p className="italic text-light/90">{user.bio}</p>
                 </div>
               )}
-              
+
               {/* Stats cards */}
               <div className="grid grid-cols-3 gap-4 mt-6">
                 <div className="glass-light p-4 rounded-lg text-center">
@@ -305,10 +305,10 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
               </div>
             </div>
           </div>
-          
-          <AcademicPortfolio 
-            user={user} 
-            isEditable={true} 
+
+          <AcademicPortfolio
+            user={user}
+            isEditable={true}
             onUpdate={(data) => {
               // Update user data with the updated portfolio
               if (user) {
@@ -319,60 +319,56 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
               }
             }}
           />
-          
+
           <div className="glass rounded-lg p-4 mb-6">
             <Tab.Group selectedIndex={selectedTabIndex} onChange={handleTabChange}>
               <Tab.List className="flex p-1 space-x-2 bg-dark-light/30 rounded-lg mb-4">
-                <Tab className={({ selected }: { selected: boolean }) => 
-                  `w-full py-2.5 text-sm font-medium rounded-md transition-all ${
-                    selected
-                      ? 'bg-dark-light text-blue-400 shadow'
-                      : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
+                <Tab className={({ selected }: { selected: boolean }) =>
+                  `w-full py-2.5 text-sm font-medium rounded-md transition-all ${selected
+                    ? 'bg-dark-light text-blue-400 shadow'
+                    : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
                   }`
                 }>
                   <div className="flex items-center justify-center">
-                    <FaBookmark className="mr-2" /> 
+                    <FaBookmark className="mr-2" />
                     <span>Notes</span>
                   </div>
                 </Tab>
-                <Tab className={({ selected }: { selected: boolean }) => 
-                  `w-full py-2.5 text-sm font-medium rounded-md transition-all ${
-                    selected
-                      ? 'bg-dark-light text-blue-400 shadow'
-                      : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
+                <Tab className={({ selected }: { selected: boolean }) =>
+                  `w-full py-2.5 text-sm font-medium rounded-md transition-all ${selected
+                    ? 'bg-dark-light text-blue-400 shadow'
+                    : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
                   }`
                 }>
                   <div className="flex items-center justify-center">
-                    <FaPlus className="mr-2" /> 
+                    <FaPlus className="mr-2" />
                     <span>Collections</span>
                   </div>
                 </Tab>
-                <Tab className={({ selected }: { selected: boolean }) => 
-                  `w-full py-2.5 text-sm font-medium rounded-md transition-all ${
-                    selected
-                      ? 'bg-dark-light text-blue-400 shadow'
-                      : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
+                <Tab className={({ selected }: { selected: boolean }) =>
+                  `w-full py-2.5 text-sm font-medium rounded-md transition-all ${selected
+                    ? 'bg-dark-light text-blue-400 shadow'
+                    : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
                   }`
                 }>
                   <div className="flex items-center justify-center">
-                    <FaUsers className="mr-2" /> 
+                    <FaUsers className="mr-2" />
                     <span>Study Groups</span>
                   </div>
                 </Tab>
-                <Tab className={({ selected }: { selected: boolean }) => 
-                  `w-full py-2.5 text-sm font-medium rounded-md transition-all ${
-                    selected
-                      ? 'bg-dark-light text-blue-400 shadow'
-                      : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
+                <Tab className={({ selected }: { selected: boolean }) =>
+                  `w-full py-2.5 text-sm font-medium rounded-md transition-all ${selected
+                    ? 'bg-dark-light text-blue-400 shadow'
+                    : 'text-light/70 hover:text-blue-400/70 hover:bg-dark-light/70'
                   }`
                 }>
                   <div className="flex items-center justify-center">
-                    <FaUserFriends className="mr-2" /> 
+                    <FaUserFriends className="mr-2" />
                     <span>Network</span>
                   </div>
                 </Tab>
               </Tab.List>
-              
+
               <Tab.Panels>
                 <Tab.Panel>
                   {userNotes.length > 0 ? (
@@ -380,7 +376,7 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                       {userNotes.map(note => (
                         <NoteCard key={note.id} note={note} />
                       ))}
-                      
+
                       <Link
                         to="/notes/create"
                         className="glass-light p-4 rounded-lg border border-blue-500/20 opacity-70 hover:opacity-100 transition-opacity flex justify-center items-center h-full"
@@ -403,15 +399,15 @@ const ProfilePage = ({ initialEditing = false }: ProfilePageProps) => {
                     </div>
                   )}
                 </Tab.Panel>
-                
+
                 <Tab.Panel>
                   <ResourceCollections user={user} />
                 </Tab.Panel>
-                
+
                 <Tab.Panel>
                   <StudyGroups user={user} />
                 </Tab.Panel>
-                
+
                 <Tab.Panel>
                   <SocialTab userId={user.id} />
                 </Tab.Panel>

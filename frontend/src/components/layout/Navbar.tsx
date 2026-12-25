@@ -1,16 +1,47 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaSignInAlt, FaUserPlus, FaSignOutAlt, FaUser, FaBars, FaTimes, FaUserFriends, FaUsers, FaNetworkWired, FaChevronDown, FaCog, FaBell, FaBookmark, FaPen, FaSlidersH, FaQuestionCircle, FaCommentAlt } from 'react-icons/fa';
+import {
+  FaSignInAlt,
+  FaUserPlus,
+  FaSignOutAlt,
+  FaUser,
+  FaBars,
+  FaChevronDown,
+  FaSearch,
+  FaTimes,
+  FaFileAlt,
+} from 'react-icons/fa';
 import { useAuthStore } from '../../store/authStore';
+import { notesAPI } from '../../services/api';
+import apiClient from '../../api/axios';
+import type { Note } from '../../types';
 import NotificationsButton from './NotificationsButton';
 import Avatar from '../shared/Avatar';
 
-const Navbar = () => {
+interface SearchPerson {
+  id: string;
+  name: string;
+  profileImage?: string | null;
+}
+
+interface NavbarProps {
+  onOpenMobileSidebar?: () => void;
+}
+
+const Navbar = ({ onOpenMobileSidebar }: NavbarProps) => {
   const { isAuthenticated, user, logout } = useAuthStore();
   const navigate = useNavigate();
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const profileDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Unified search (people + notes)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [peopleResults, setPeopleResults] = useState<SearchPerson[]>([]);
+  const [noteResults, setNoteResults] = useState<Note[]>([]);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
 
   const handleLogout = () => {
     logout();
@@ -22,361 +53,316 @@ const Navbar = () => {
       if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target as Node)) {
         setIsProfileDropdownOpen(false);
       }
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+        setIsSearchOpen(false);
+      }
     };
 
-    if (isProfileDropdownOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    } else {
-      document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      setPeopleResults([]);
+      setNoteResults([]);
+      setIsSearching(false);
+      return;
     }
 
+    let cancelled = false;
+    setIsSearching(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const [notesRes, peopleRes] = await Promise.all([
+          isAuthenticated
+            ? notesAPI.getNotes({ search: trimmed }).catch(() => ({ results: [] as Note[] }))
+            : Promise.resolve({ results: [] as Note[] }),
+          isAuthenticated
+            ? apiClient
+                .get<SearchPerson[]>('/api/chat/users/search', { params: { query: trimmed } })
+                .then((res) => res.data)
+                .catch(() => [] as SearchPerson[])
+            : Promise.resolve([] as SearchPerson[]),
+        ]);
+
+        if (!cancelled) {
+          setNoteResults((notesRes.results || []).slice(0, 5));
+          setPeopleResults((peopleRes || []).slice(0, 5));
+          setIsSearchOpen(true);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsSearching(false);
+        }
+      }
+    }, 280);
+
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      cancelled = true;
+      clearTimeout(timer);
     };
-  }, [isProfileDropdownOpen]);
+  }, [searchQuery, isAuthenticated]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    setIsSearchOpen(false);
+    navigate(`/notes?search=${encodeURIComponent(trimmed)}`);
+  };
+
+  const clearSearch = () => {
+    setSearchQuery('');
+    setPeopleResults([]);
+    setNoteResults([]);
+    setIsSearchOpen(false);
+  };
 
   return (
-    <nav className="glass sticky top-0 z-50 border-b border-line/30">
-      <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo and Brand */}
-          <div className="flex items-center">
-            <Link to="/" className="flex items-center group">
-              <svg width="30" height="30" viewBox="0 0 32 32" className="mr-2.5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                {/* A note/shelf mark — folded corner on a page */}
-                <rect x="5" y="3" width="22" height="26" rx="2" stroke="currentColor" strokeWidth="1.8" className="text-indigo" />
-                <path d="M5 9h11" stroke="currentColor" strokeWidth="1.8" className="text-indigo" />
-                <path d="M5 15h8" stroke="currentColor" strokeWidth="1.8" className="text-gold" />
-                <path d="M5 21h13" stroke="currentColor" strokeWidth="1.8" className="text-gold" />
-              </svg>
-              <span className="font-display font-semibold text-xl text-paper tracking-tight group-hover:text-gold transition-colors">Student Notes Hub</span>
-            </Link>
-          </div>
-
-          {/* Desktop Navigation */}
-          <div className="hidden md:block">
-            <div className="ml-10 flex items-center space-x-4">
-              <Link
-                to="/"
-                className="px-3 py-2 rounded-md text-sm font-medium hover:text-indigo-light transition-colors"
+    <nav className="glass sticky top-0 z-30 border-b border-line/30">
+      <div className="px-4 sm:px-6">
+        <div className="flex items-center justify-between h-16 gap-3">
+          {/* Left: Mobile sidebar toggle (authenticated), or Brand Logo (logged out) */}
+          <div className="flex items-center gap-3 min-w-0">
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={onOpenMobileSidebar}
+                className="md:hidden p-2 rounded-md text-light hover:text-indigo-light hover:bg-ink-light transition-colors flex-shrink-0"
+                aria-label="Open navigation menu"
               >
-                Home
+                <FaBars />
+              </button>
+            ) : (
+              <Link to="/" className="flex items-center group">
+                <svg width="28" height="28" viewBox="0 0 32 32" className="mr-2.5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <rect x="5" y="3" width="22" height="26" rx="2" stroke="currentColor" strokeWidth="1.8" className="text-indigo" />
+                  <path d="M5 9h11" stroke="currentColor" strokeWidth="1.8" className="text-indigo" />
+                  <path d="M5 15h8" stroke="currentColor" strokeWidth="1.8" className="text-gold" />
+                  <path d="M5 21h13" stroke="currentColor" strokeWidth="1.8" className="text-gold" />
+                </svg>
+                <span className="font-display font-semibold text-xl text-paper tracking-tight group-hover:text-gold transition-colors">
+                  Student Notes Hub
+                </span>
               </Link>
-              <Link
-                to="/notes"
-                className="px-3 py-2 rounded-md text-sm font-medium hover:text-indigo-light transition-colors"
-              >
-                Browse Notes
-              </Link>
-
-              {isAuthenticated ? (
-                <>
-                  <Link
-                    to="/notes/create"
-                    className="px-3 py-2 rounded-md text-sm font-medium hover:text-indigo-light transition-colors"
-                  >
-                    Upload Note
-                  </Link>
-                  <Link
-                    to="/network"
-                    className="px-3 py-2 rounded-md text-sm font-medium hover:text-indigo-light transition-colors flex items-center"
-                  >
-                    <FaUserFriends className="mr-1 text-indigo" /> Network
-                  </Link>
-                  <Link
-                    to="/connections"
-                    className="px-3 py-2 rounded-md text-sm font-medium hover:text-indigo-light transition-colors flex items-center"
-                  >
-                    <FaNetworkWired className="mr-1 text-indigo-light" /> Connections
-                  </Link>
-                  <Link
-                    to="/study-groups"
-                    className="px-3 py-2 rounded-md text-sm font-medium hover:text-indigo-light transition-colors flex items-center"
-                  >
-                    <FaUsers className="mr-1 text-indigo-light" /> Study Groups
-                  </Link>
-                  <Link
-                    to="/chat"
-                    className="px-3 py-2 rounded-md text-sm font-medium hover:text-indigo-light transition-colors flex items-center"
-                  >
-                    <FaCommentAlt className="mr-1 text-gold" /> Messages
-                  </Link>
-
-                  {/* Enhanced Profile Dropdown */}
-                  <div className="relative ml-3" ref={profileDropdownRef}>
-                    <div className="flex items-center">
-                      <NotificationsButton />
-
-                      <button
-                        onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-                        className="flex items-center space-x-2 ml-2 p-1 rounded-md hover:bg-ink-light transition-colors"
-                        aria-expanded={isProfileDropdownOpen}
-                        aria-haspopup="true"
-                      >
-                        <div className="relative">
-                          <Avatar
-                            src={user?.profileImage}
-                            alt={user?.name || ''}
-                            size="sm"
-                            className="border-2 border-indigo shadow-md"
-                          />
-                          <span className="absolute bottom-0 right-0 block h-2 w-2 rounded-full bg-green-400 ring-1 ring-ink"></span>
-                        </div>
-                        <span className="text-sm font-medium max-w-[100px] truncate">{user?.name}</span>
-                        <FaChevronDown className={`text-xs opacity-70 transition-transform duration-200 ${isProfileDropdownOpen ? 'rotate-180' : ''}`} />
-                      </button>
-                    </div>
-
-                    {isProfileDropdownOpen && (
-                      <div className="absolute right-0 mt-2 w-64 glass-light rounded-md shadow-lg py-1 z-50 border border-line/50 animate-fadeIn">
-                        <div className="px-4 py-3 border-b border-line/30">
-                          <div className="flex items-center">
-                            <Avatar
-                              src={user?.profileImage}
-                              alt={user?.name || ''}
-                              size="md"
-                              className="border-2 border-indigo"
-                            />
-                            <div className="ml-3">
-                              <p className="text-sm font-medium">{user?.name}</p>
-                              <p className="text-xs text-paperdim truncate">{user?.email}</p>
-                              <div className="flex items-center mt-1">
-                                <span className="inline-block h-2 w-2 rounded-full bg-green-400"></span>
-                                <span className="text-xs text-gold ml-1">Online</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="py-1">
-                          <Link
-                            to="/profile"
-                            className="block px-4 py-2 text-sm hover:bg-ink-light flex items-center space-x-2"
-                            onClick={() => setIsProfileDropdownOpen(false)}
-                          >
-                            <FaUser className="text-indigo" />
-                            <span>My Profile</span>
-                          </Link>
-
-                          <Link
-                            to="/notes/my-notes"
-                            className="block px-4 py-2 text-sm hover:bg-ink-light flex items-center space-x-2"
-                            onClick={() => setIsProfileDropdownOpen(false)}
-                          >
-                            <FaBookmark className="text-indigo" />
-                            <span>My Notes</span>
-                          </Link>
-
-                          <Link
-                            to="/profile/edit"
-                            className="block px-4 py-2 text-sm hover:bg-ink-light flex items-center space-x-2"
-                            onClick={() => setIsProfileDropdownOpen(false)}
-                          >
-                            <FaPen className="text-indigo" />
-                            <span>Edit Profile</span>
-                          </Link>
-
-                          <Link
-                            to="/settings"
-                            className="block px-4 py-2 text-sm hover:bg-ink-light flex items-center space-x-2"
-                            onClick={() => setIsProfileDropdownOpen(false)}
-                          >
-                            <FaSlidersH className="text-indigo" />
-                            <span>Settings</span>
-                          </Link>
-                        </div>
-
-                        <div className="border-t border-line/30 py-1">
-                          <Link
-                            to="/help"
-                            className="block px-4 py-2 text-sm hover:bg-ink-light flex items-center space-x-2"
-                            onClick={() => setIsProfileDropdownOpen(false)}
-                          >
-                            <FaQuestionCircle className="text-indigo" />
-                            <span>Help & Support</span>
-                          </Link>
-
-                          <button
-                            onClick={() => {
-                              handleLogout();
-                              setIsProfileDropdownOpen(false);
-                            }}
-                            className="w-full text-left block px-4 py-2 text-sm hover:bg-ink-light flex items-center space-x-2"
-                          >
-                            <FaSignOutAlt className="text-indigo" />
-                            <span>Logout</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <Link
-                    to="/login"
-                    className="px-3 py-2 rounded-md text-sm font-medium hover:text-indigo-light transition-colors flex items-center"
-                  >
-                    <FaSignInAlt className="mr-1 text-indigo" /> Login
-                  </Link>
-                  <Link
-                    to="/register"
-                    className="gradient-border px-3 py-2 rounded-md text-sm font-medium bg-dark hover:bg-ink-light transition-all flex items-center"
-                  >
-                    <FaUserPlus className="mr-1 text-indigo" /> Register
-                  </Link>
-                </>
-              )}
-            </div>
+            )}
           </div>
 
-          {/* Mobile menu button */}
-          <div className="md:hidden">
-            <button
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="p-2 rounded-md text-light hover:text-indigo-light transition-colors"
-            >
-              {isMenuOpen ? <FaTimes /> : <FaBars />}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Mobile Menu */}
-      {isMenuOpen && (
-        <div className="md:hidden glass-light rounded-b-lg mx-4 mb-4 animate-fadeIn">
-          <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
-            <Link
-              to="/"
-              className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              Home
-            </Link>
-            <Link
-              to="/notes"
-              className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              Browse Notes
-            </Link>
-
+          {/* Right: Search + Notifications & Profile Dropdown (or Login/Register) */}
+          <div className="flex items-center gap-3 flex-shrink-0">
             {isAuthenticated ? (
               <>
-                <Link
-                  to="/notes/create"
-                  className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors"
-                  onClick={() => setIsMenuOpen(false)}
+                <div className="relative w-40 sm:w-72 md:w-80" ref={searchContainerRef}>
+                  <form onSubmit={handleSearchSubmit} className="relative">
+                    <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-paperdim text-sm pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onFocus={() => {
+                        if (searchQuery.trim().length >= 2) setIsSearchOpen(true);
+                      }}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value);
+                        if (e.target.value.trim().length >= 2) {
+                          setIsSearchOpen(true);
+                        } else {
+                          setIsSearchOpen(false);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setIsSearchOpen(false);
+                      }}
+                      placeholder="Search people and notes..."
+                      className="w-full bg-dark-lighter/80 border border-line/40 rounded-full pl-10 pr-9 py-2 text-sm text-light placeholder:text-paperdim/70 focus:outline-none focus:ring-1 focus:ring-indigo focus:border-indigo transition-colors"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={clearSearch}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-paperdim hover:text-white"
+                        aria-label="Clear search"
+                      >
+                        <FaTimes size={12} />
+                      </button>
+                    )}
+                  </form>
+
+                  {/* Unified Search Results Dropdown */}
+                  {isSearchOpen && searchQuery.trim().length >= 2 && (
+                    <div className="absolute -right-20 sm:right-0 w-[calc(100vw-2rem)] max-w-sm sm:w-96 mt-2 glass-light rounded-xl shadow-2xl border border-line/50 overflow-hidden z-50 max-h-[70vh] overflow-y-auto animate-fadeIn">
+                      {isSearching ? (
+                        <div className="p-4 text-sm text-paperdim text-center">
+                          Searching people and notes...
+                        </div>
+                      ) : peopleResults.length === 0 && noteResults.length === 0 ? (
+                        <div className="p-4 text-sm text-paperdim text-center">
+                          No people or notes matched &ldquo;{searchQuery.trim()}&rdquo;
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-line/30">
+                          {peopleResults.length > 0 && (
+                            <div className="py-2">
+                              <div className="px-4 py-1 text-[11px] font-semibold uppercase tracking-wider text-paperdim">
+                                People
+                              </div>
+                              {peopleResults.map((person) => (
+                                <Link
+                                  key={person.id}
+                                  to={`/users/${person.id}`}
+                                  onClick={() => setIsSearchOpen(false)}
+                                  className="flex items-center gap-3 px-4 py-2 hover:bg-ink-light/80 transition-colors"
+                                >
+                                  <Avatar src={person.profileImage} alt={person.name} size="sm" />
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-medium text-light truncate">{person.name}</p>
+                                    <p className="text-xs text-paperdim">View profile</p>
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+
+                          {noteResults.length > 0 && (
+                            <div className="py-2">
+                              <div className="px-4 py-1 text-[11px] font-semibold uppercase tracking-wider text-paperdim">
+                                Notes
+                              </div>
+                              {noteResults.map((note) => (
+                                <Link
+                                  key={note.id}
+                                  to={`/notes/${note.id}`}
+                                  onClick={() => setIsSearchOpen(false)}
+                                  className="flex items-center gap-3 px-4 py-2 hover:bg-ink-light/80 transition-colors"
+                                >
+                                  <div className="w-8 h-8 rounded-lg bg-indigo/20 text-indigo-light flex items-center justify-center flex-shrink-0">
+                                    <FaFileAlt size={13} />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-medium text-light truncate">{note.title}</p>
+                                    <p className="text-xs text-paperdim truncate">
+                                      {[note.course?.name || note.semester, note.user?.name].filter(Boolean).join(' • ') || 'Note'}
+                                    </p>
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+
+                          <Link
+                            to={`/notes?search=${encodeURIComponent(searchQuery.trim())}`}
+                            onClick={() => setIsSearchOpen(false)}
+                            className="block px-4 py-2.5 text-xs font-medium text-center text-indigo-light hover:bg-ink-light/60 transition-colors"
+                          >
+                            See all note results for &ldquo;{searchQuery.trim()}&rdquo;
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="relative flex items-center" ref={profileDropdownRef}>
+                <NotificationsButton />
+
+                <button
+                  type="button"
+                  onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+                  className="flex items-center space-x-2 ml-2 p-1 rounded-md hover:bg-ink-light transition-colors"
+                  aria-expanded={isProfileDropdownOpen}
+                  aria-haspopup="true"
                 >
-                  Upload Note
-                </Link>
-                <Link
-                  to="/network"
-                  className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <FaUserFriends className="mr-1 text-indigo" /> Network
-                </Link>
-                <Link
-                  to="/connections"
-                  className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <FaNetworkWired className="mr-1 text-indigo-light" /> Connections
-                </Link>
-                <Link
-                  to="/study-groups"
-                  className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <FaUsers className="mr-1 text-indigo-light" /> Study Groups
-                </Link>
-                <Link
-                  to="/chat"
-                  className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <FaCommentAlt className="mr-1 text-gold" /> Messages
-                </Link>
-                <div className="border-t border-line/20 my-2 pt-2">
-                  <div className="flex items-center px-3 py-2">
+                  <div className="relative">
                     <Avatar
                       src={user?.profileImage}
                       alt={user?.name || ''}
                       size="sm"
-                      className="border-2 border-indigo"
+                      className="border-2 border-indigo shadow-md"
                     />
-                    <div className="ml-2">
-                      <div className="text-sm font-medium">{user?.name}</div>
-                      <div className="text-xs text-accent truncate">{user?.email}</div>
-                      <div className="flex items-center mt-1">
-                        <span className="inline-block h-2 w-2 rounded-full bg-green-400"></span>
-                        <span className="text-xs text-gold ml-1">Online</span>
+                    <span className="absolute bottom-0 right-0 block h-2 w-2 rounded-full bg-green-400 ring-1 ring-ink"></span>
+                  </div>
+                  <span className="hidden sm:inline text-sm font-medium max-w-[110px] truncate">
+                    {user?.name}
+                  </span>
+                  <FaChevronDown
+                    className={`text-xs opacity-70 transition-transform duration-200 ${
+                      isProfileDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {isProfileDropdownOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-64 glass-light rounded-md shadow-lg py-1 z-50 border border-line/50 animate-fadeIn">
+                    <div className="px-4 py-3 border-b border-line/30">
+                      <div className="flex items-center">
+                        <Avatar
+                          src={user?.profileImage}
+                          alt={user?.name || ''}
+                          size="md"
+                          className="border-2 border-indigo"
+                        />
+                        <div className="ml-3 min-w-0">
+                          <p className="text-sm font-medium truncate">{user?.name}</p>
+                          <p className="text-xs text-paperdim truncate">{user?.email}</p>
+                          <div className="flex items-center mt-1">
+                            <span className="inline-block h-2 w-2 rounded-full bg-green-400"></span>
+                            <span className="text-xs text-gold ml-1">Online</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
+
+                    <div className="py-1">
+                      <Link
+                        to="/profile"
+                        className="block px-4 py-2 text-sm hover:bg-ink-light flex items-center space-x-2"
+                        onClick={() => setIsProfileDropdownOpen(false)}
+                      >
+                        <FaUser className="text-indigo" />
+                        <span>My Profile</span>
+                      </Link>
+                    </div>
+
+                    <div className="border-t border-line/30 py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleLogout();
+                          setIsProfileDropdownOpen(false);
+                        }}
+                        className="w-full text-left block px-4 py-2 text-sm hover:bg-ink-light flex items-center space-x-2"
+                      >
+                        <FaSignOutAlt className="text-indigo" />
+                        <span>Logout</span>
+                      </button>
+                    </div>
                   </div>
-                  <Link
-                    to="/profile"
-                    className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <FaUser className="mr-1 text-indigo" /> Profile
-                  </Link>
-                  <Link
-                    to="/notes/my-notes"
-                    className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <FaBookmark className="mr-1 text-indigo" /> My Notes
-                  </Link>
-                  <Link
-                    to="/profile/edit"
-                    className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <FaPen className="mr-1 text-indigo" /> Edit Profile
-                  </Link>
-                  <Link
-                    to="/settings"
-                    className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <FaSlidersH className="mr-1 text-indigo" /> Settings
-                  </Link>
-                  <button
-                    onClick={() => {
-                      handleLogout();
-                      setIsMenuOpen(false);
-                    }}
-                    className="w-full text-left block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                  >
-                    <FaSignOutAlt className="mr-1 text-indigo" /> Logout
-                  </button>
-                </div>
+                )}
+              </div>
               </>
             ) : (
-              <>
+              <div className="flex items-center gap-2">
                 <Link
                   to="/login"
-                  className="block px-3 py-2 rounded-md text-base font-medium hover:text-indigo-light transition-colors flex items-center"
-                  onClick={() => setIsMenuOpen(false)}
+                  className="px-3 py-2 rounded-md text-sm font-medium hover:text-indigo-light transition-colors flex items-center"
                 >
                   <FaSignInAlt className="mr-1 text-indigo" /> Login
                 </Link>
                 <Link
                   to="/register"
-                  className="gradient-border block px-3 py-2 rounded-md text-base font-medium bg-dark hover:bg-ink-light transition-all flex items-center"
-                  onClick={() => setIsMenuOpen(false)}
+                  className="gradient-border px-3 py-2 rounded-md text-sm font-medium bg-dark hover:bg-ink-light transition-all flex items-center"
                 >
                   <FaUserPlus className="mr-1 text-indigo" /> Register
                 </Link>
-              </>
+              </div>
             )}
           </div>
         </div>
-      )}
+      </div>
     </nav>
   );
 };
 
-export default Navbar; 
+export default Navbar;

@@ -13,7 +13,7 @@ settingsRouter.use(auth);
 const accountSettingsSchema = z.object({
   email: z.string().email('Invalid email address').optional(),
   password: z.object({
-    oldPassword: z.string(),
+    oldPassword: z.string().optional(),
     newPassword: z.string().min(8, 'Password must be at least 8 characters'),
   }).optional(),
 });
@@ -49,10 +49,18 @@ settingsRouter.get('/', async (req, res) => {
     
     const userId = req.user.id;
     
-    // Get user settings from database
-    const userSettings = await prisma.userSettings.findUnique({
-      where: { userId }
-    });
+    // Get user settings and whether the user has a local password set
+    const [userSettings, userRecord] = await Promise.all([
+      prisma.userSettings.findUnique({
+        where: { userId }
+      }),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { password: true }
+      })
+    ]);
+
+    const hasPassword = Boolean(userRecord?.password);
     
     if (!userSettings) {
       // Create default settings if none exist
@@ -83,10 +91,10 @@ settingsRouter.get('/', async (req, res) => {
         data: defaultSettings
       });
       
-      return res.json(newSettings);
+      return res.json({ ...newSettings, hasPassword });
     }
     
-    return res.json(userSettings);
+    return res.json({ ...userSettings, hasPassword });
   } catch (error) {
     console.error('Error fetching user settings:', error);
     return res.status(500).json({ error: 'Failed to fetch user settings' });
@@ -124,7 +132,8 @@ settingsRouter.patch('/account', async (req, res) => {
       updateData.email = email;
     }
     
-    // Handle password update
+    // Handle password update or initial password setup (for Google Sign-In users)
+    let isSettingInitialPassword = false;
     if (password) {
       const { oldPassword, newPassword } = password;
       
@@ -138,31 +147,33 @@ settingsRouter.patch('/account', async (req, res) => {
         return res.status(404).json({ error: 'User not found' });
       }
 
-      if (!user.password) {
-        return res.status(400).json({
-          error: 'This account uses Google Sign-In and does not have a password to change.'
-        });
-      }
-      
-      try {
-        const passwordIsValid = await bcrypt.compare(oldPassword, user.password);
-
-        if (!passwordIsValid) {
-          return res.status(400).json({ error: 'Current password is incorrect' });
+      if (user.password) {
+        if (!oldPassword) {
+          return res.status(400).json({ error: 'Current password is required' });
         }
 
-        // Validate new password
-        if (newPassword.length < 8) {
-          return res.status(400).json({ error: 'New password must be at least 8 characters long' });
-        }
+        try {
+          const passwordIsValid = await bcrypt.compare(oldPassword, user.password);
 
-        // Hash the new password for storage
-        const saltRounds = 10;
-        updateData.password = await bcrypt.hash(newPassword, saltRounds);
-      } catch (error) {
-        console.error('Password verification error:', error);
-        return res.status(500).json({ error: 'Error verifying password' });
+          if (!passwordIsValid) {
+            return res.status(400).json({ error: 'Current password is incorrect' });
+          }
+        } catch (error) {
+          console.error('Password verification error:', error);
+          return res.status(500).json({ error: 'Error verifying password' });
+        }
+      } else {
+        isSettingInitialPassword = true;
       }
+
+      // Validate new password
+      if (newPassword.length < 8) {
+        return res.status(400).json({ error: 'New password must be at least 8 characters long' });
+      }
+
+      // Hash the new password for storage
+      const saltRounds = 10;
+      updateData.password = await bcrypt.hash(newPassword, saltRounds);
     }
     
     // Update user
@@ -173,7 +184,13 @@ settingsRouter.patch('/account', async (req, res) => {
       });
     }
     
-    return res.json({ success: true, message: 'Account settings updated successfully' });
+    return res.json({
+      success: true,
+      message: isSettingInitialPassword
+        ? 'Password set successfully'
+        : 'Account settings updated successfully',
+      ...(updateData.password ? { hasPassword: true } : {})
+    });
   } catch (error) {
     console.error('Error updating account settings:', error);
     return res.status(500).json({ error: 'Failed to update account settings' });

@@ -2,10 +2,10 @@ import NoteForm from '../components/notes/NoteForm';
 
 const CreateNotePage = () => {
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="w-full px-4 sm:px-6 py-4">
       <NoteForm />
     </div>
   );
 };
 
-export default CreateNotePage; 
+export default CreateNotePage;

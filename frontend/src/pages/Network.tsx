@@ -38,7 +38,7 @@ const Network = () => {
   }, [refreshNetworkData]);
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
+    <div className="w-full px-4 sm:px-6 py-6">
       <div className="mb-8 flex justify-between items-center">
         <Link to="/profile" className="flex items-center text-blue-400 hover:text-blue-300 transition-colors">
           <FaArrowLeft className="mr-2" />

@@ -39,7 +39,7 @@ const ConnectionsPage = () => {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
+    <div className="w-full px-4 sm:px-6 py-6">
       <h1 className="text-3xl font-bold mb-8 flex items-center">
         <FaUserFriends className="mr-3 text-purple-500" />
         Your Network

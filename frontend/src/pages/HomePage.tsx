@@ -83,26 +83,27 @@ const HomePage = () => {
   ];
 
   return (
-    <div className="w-full overflow-hidden">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-20">
+    <div className="w-full overflow-x-hidden">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-20">
 
         {/* ── Hero ── */}
-        <div className="relative min-h-[650px] flex items-center">
+        <div className="relative min-h-[460px] md:min-h-[680px] flex items-center">
           <div className="pointer-events-none absolute -left-32 -top-24 h-72 w-72 rounded-full bg-indigo/10 blur-3xl" />
           <div className="pointer-events-none absolute right-0 top-0 h-96 w-96 rounded-full bg-gold/10 blur-3xl" />
+
           <section className={`relative z-10 max-w-2xl transition-all duration-700 ease-out ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
             <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-3 py-1.5 text-xs font-medium uppercase tracking-[0.2em] text-gold">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-gold shadow-[0_0_10px_rgba(212,178,106,0.8)]" />
               For students, by students
             </p>
-            <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-tight text-paper sm:text-6xl lg:text-7xl">
-              Your best notes deserve a <span className="bg-gradient-to-r from-gold-light via-paper to-indigo-light bg-clip-text text-transparent">better home.</span>
+            <h1 className="font-display text-4xl font-semibold leading-[1.06] tracking-tight text-paper sm:text-5xl xl:text-6xl">
+              Your best notes deserve a <span className="home-hero-gradient bg-gradient-to-r from-gold-light via-paper to-indigo-light bg-clip-text text-transparent">better home.</span>
             </h1>
-            <p className="mt-7 max-w-xl text-lg leading-relaxed text-paperdim sm:text-xl">
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-paperdim sm:text-lg">
               A calm, organized place to share what you know, discover what you need, and learn alongside your classmates.
             </p>
 
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link to="/notes" className="group inline-flex items-center justify-center gap-2 rounded-lg bg-indigo px-6 py-3.5 font-medium text-ink shadow-[0_10px_30px_rgba(127,139,232,0.2)] transition-all hover:-translate-y-0.5 hover:bg-indigo-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo">
                 <FaSearch className="text-sm" /> Browse notes <FaArrowRight className="text-xs transition-transform group-hover:translate-x-1" />
               </Link>
@@ -117,30 +118,30 @@ const HomePage = () => {
               )}
             </div>
 
-            <div className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-paperdim">
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-paperdim">
               {['No clutter', 'Built for collaboration', 'Always free to browse'].map(item => (
                 <span key={item} className="inline-flex items-center gap-2"><FaCheck className="text-xs text-gold" /> {item}</span>
               ))}
             </div>
+
+            {/* Stats strip */}
+            <div className="mt-10 grid w-full max-w-lg grid-cols-3 divide-x divide-line border-y border-line py-5">
+              {[
+                { value: stats.resources, label: 'Shared resources' },
+                { value: stats.users, label: 'Active students' },
+                { value: stats.subjects, label: 'Subject areas' }
+              ].map(s => <div key={s.label} className="px-4 first:pl-0"><div className="font-display text-2xl font-semibold text-gold tabular-nums sm:text-3xl">{s.value}</div><div className="mt-1 text-xs text-paperdim">{s.label}</div></div>)}
+            </div>
           </section>
 
-          {/* ── Interactive dot sphere ── */}
-          <div className="pointer-events-none absolute -right-24 top-1/2 hidden h-[680px] w-[58%] -translate-y-1/2 lg:block">
-            <div className="absolute inset-0" style={{ background: 'radial-gradient(closest-side at 50% 46%, rgba(127, 139, 232, 0.18), rgba(212, 178, 106, 0.08) 55%, transparent 78%)' }} />
-            <DotsSphere className="pointer-events-auto absolute inset-0 h-full w-full touch-none cursor-crosshair" />
-            <div className="absolute bottom-20 right-10 rounded-xl border border-line/80 bg-ink/80 px-4 py-3 shadow-2xl backdrop-blur-md">
+          {/* ── Interactive dot sphere (big overlappable layer, uncropped) ── */}
+          <div className="pointer-events-none absolute -right-16 top-1/2 -translate-y-1/2 hidden md:flex h-[760px] w-[760px] items-center justify-center z-0">
+            <div className="absolute inset-0" style={{ background: 'radial-gradient(closest-side at 50% 48%, rgba(127, 139, 232, 0.18), rgba(212, 178, 106, 0.08) 55%, transparent 78%)' }} />
+            <DotsSphere className="pointer-events-auto relative h-full w-full touch-none cursor-crosshair" />
+            <div className="pointer-events-none absolute bottom-20 right-20 rounded-xl border border-line/80 bg-ink/80 px-4 py-3 shadow-2xl backdrop-blur-md">
               <p className="text-[10px] uppercase tracking-[0.18em] text-paperdim">The shared shelf</p>
               <p className="mt-1 font-display text-sm text-paper">Knowledge feels better together.</p>
             </div>
-          </div>
-
-          {/* Stats strip */}
-          <div className="absolute bottom-0 left-0 grid w-full max-w-lg grid-cols-3 divide-x divide-line border-y border-line py-5">
-            {[
-              { value: stats.resources, label: 'Shared resources' },
-              { value: stats.users, label: 'Active students' },
-              { value: stats.subjects, label: 'Subject areas' }
-            ].map(s => <div key={s.label} className="px-4 first:pl-0"><div className="font-display text-2xl font-semibold text-gold tabular-nums sm:text-3xl">{s.value}</div><div className="mt-1 text-xs text-paperdim">{s.label}</div></div>)}
           </div>
         </div>
 

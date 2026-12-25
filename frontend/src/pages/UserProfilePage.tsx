@@ -117,7 +117,7 @@ const UserProfilePage = () => {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="w-full px-4 sm:px-6 py-6">
         <LoadingSkeleton type="profile" />
       </div>
     );
@@ -125,7 +125,7 @@ const UserProfilePage = () => {
 
   if (error || !user) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="w-full px-4 sm:px-6 py-6">
         <ErrorMessage
           title="Error Loading Profile"
           message={error || 'Could not load this user profile'}
@@ -137,7 +137,7 @@ const UserProfilePage = () => {
   const isCurrentUser = currentUser?.id === user.id;
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
+    <div className="w-full px-4 sm:px-6 py-6">
       {/* User Profile Header */}
       <ProfileHeader 
         id={user.id}

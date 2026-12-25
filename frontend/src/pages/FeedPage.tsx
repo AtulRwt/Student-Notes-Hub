@@ -76,7 +76,7 @@ const FeedPage = () => {
 
   if (!isAuthenticated || !user) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="w-full px-4 sm:px-6 py-6">
         <div className="glass-light text-red-400 p-4 rounded-md">
           <p>Please login to view your personalized feed</p>
         </div>
@@ -85,7 +85,7 @@ const FeedPage = () => {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="w-full px-4 sm:px-6 py-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main Content - Feed */}
         <div className="lg:col-span-2">

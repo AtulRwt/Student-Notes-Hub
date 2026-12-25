@@ -293,228 +293,235 @@ const NoteForm = ({ initialData, isEditing = false }: NoteFormProps) => {
   };
 
   return (
-    <div className="glass rounded-lg p-6 max-w-2xl mx-auto">
-      <h1 className="gradient-text text-2xl font-bold mb-6">
-        {isEditing ? 'Edit Note' : 'Upload New Note'}
-      </h1>
+    <div className="glass rounded-xl p-5 w-full">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h1 className="gradient-text text-xl font-bold">
+          {isEditing ? 'Edit Note' : 'Upload New Note'}
+        </h1>
+        {aiSuggestions && (
+          <div className="flex items-center gap-2 px-3 py-1 bg-blue-500/10 border border-blue-400/30 rounded-full text-xs text-blue-300">
+            <FaRobot className="text-blue-400" />
+            <FaCheckCircle className="text-green-400" />
+            <span>
+              AI Auto-Filled (
+              <span
+                className={`font-semibold ${
+                  aiSuggestions.confidence === 'high'
+                    ? 'text-green-400'
+                    : aiSuggestions.confidence === 'medium'
+                      ? 'text-yellow-400'
+                      : 'text-orange-400'
+                }`}
+              >
+                {aiSuggestions.confidence}
+              </span>
+              )
+            </span>
+          </div>
+        )}
+      </div>
 
-      {/* AI Suggestions Banner */}
-      {aiSuggestions && (
-        <div className="mb-6 p-4 bg-blue-500/10 border border-blue-400/30 rounded-lg">
-          <div className="flex items-start gap-3">
-            <FaRobot className="text-blue-400 text-xl mt-1 flex-shrink-0" />
-            <div className="flex-1">
-              <h3 className="text-blue-400 font-semibold flex items-center gap-2 mb-2">
-                <FaCheckCircle className="text-green-400" />
-                AI Auto-Fill Completed
-              </h3>
-              <p className="text-sm text-light-darker mb-2">
-                The form has been automatically filled based on your document.
-                You can edit any field before submitting.
-              </p>
-              <div className="text-xs text-accent">
-                Confidence: <span className={`font-semibold ${aiSuggestions.confidence === 'high' ? 'text-green-400' :
-                    aiSuggestions.confidence === 'medium' ? 'text-yellow-400' :
-                      'text-orange-400'
-                  }`}>{aiSuggestions.confidence}</span>
+      <form onSubmit={handleSubmit}>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* Left Column: File Upload (AI Auto-Fill) + Title + Description */}
+          <div className="space-y-3.5">
+            <div>
+              <label htmlFor="file" className="block text-light text-xs font-semibold mb-1.5 flex items-center">
+                <FaUpload className="text-blue-400 mr-1.5" /> Upload Document (Optional · AI Auto-Fill)
+              </label>
+
+              <div className="flex items-center gap-3 p-2.5 bg-dark-lighter/70 border border-dashed border-dark-accent rounded-lg">
+                <label
+                  htmlFor="file"
+                  className="gradient-border bg-dark px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer hover:bg-dark-light transition-colors flex-shrink-0"
+                >
+                  {isExtractingMetadata ? 'Analyzing...' : 'Choose File'}
+                </label>
+                <input
+                  type="file"
+                  id="file"
+                  name="file"
+                  ref={fileInputRef}
+                  onChange={handleFileChange}
+                  className="hidden"
+                  accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.tsv,.rtf,.odt,.odp,.ods,.jpg,.jpeg,.png,.gif,.bmp,.webp,.tif,.tiff,.zip,.rar"
+                />
+                <span className="text-xs text-light-darker flex items-center min-w-0 truncate">
+                  {fileName ? (
+                    <>
+                      {fileType === 'PDF' && <FaFilePdf className="text-red-500 mr-1.5 flex-shrink-0" />}
+                      {fileType === 'Word Document' && <FaFileWord className="text-blue-500 mr-1.5 flex-shrink-0" />}
+                      {fileType === 'Presentation' && <FaFilePowerpoint className="text-orange-500 mr-1.5 flex-shrink-0" />}
+                      {fileType === 'Excel Spreadsheet' && <FaFileExcel className="text-green-500 mr-1.5 flex-shrink-0" />}
+                      {fileType === 'CSV File' && <FaFileCsv className="text-teal-500 mr-1.5 flex-shrink-0" />}
+                      {fileType === 'Text File' && <FaFileAlt className="text-yellow-500 mr-1.5 flex-shrink-0" />}
+                      {fileType === 'Image' && <FaFileImage className="text-purple-500 mr-1.5 flex-shrink-0" />}
+                      {fileType === 'Archive' && <FaFileArchive className="text-gray-400 mr-1.5 flex-shrink-0" />}
+                      {fileType === 'Document' && <FaFile className="text-gray-400 mr-1.5 flex-shrink-0" />}
+                      <span className="truncate">{fileName}</span>
+                    </>
+                  ) : initialData?.fileUrl ? (
+                    'Current file will be kept'
+                  ) : (
+                    'PDF, Office, Text, Image, ZIP/RAR (max 25MB)'
+                  )}
+                </span>
               </div>
+            </div>
+
+            <div>
+              <label htmlFor="title" className="block text-light text-xs font-semibold mb-1">
+                Title *
+              </label>
+              <input
+                type="text"
+                id="title"
+                name="title"
+                value={formData.title}
+                onChange={handleChange}
+                className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-1.5 text-sm w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="description" className="block text-light text-xs font-semibold mb-1">
+                Description *
+              </label>
+              <textarea
+                id="description"
+                name="description"
+                value={formData.description}
+                onChange={handleChange}
+                rows={4}
+                className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-1.5 text-sm w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent resize-none"
+                required
+              />
+            </div>
+          </div>
+
+          {/* Right Column: Course Category + Course/Semester + Resource Type + Tags + External URL */}
+          <div className="space-y-3.5">
+            <div>
+              <label className="block text-light text-xs font-semibold mb-1 flex items-center">
+                <FaBookOpen className="text-blue-400 mr-1.5" /> Course Category
+              </label>
+              <div className="flex border border-dark-accent rounded-md overflow-hidden text-xs font-medium">
+                <button
+                  type="button"
+                  className={`flex-1 py-1.5 ${courseCategory === 'undergraduate' ? 'bg-blue-500/30 text-blue-400' : 'bg-dark-lighter text-light'}`}
+                  onClick={() => setCourseCategory('undergraduate')}
+                >
+                  Undergraduate
+                </button>
+                <button
+                  type="button"
+                  className={`flex-1 py-1.5 ${courseCategory === 'postgraduate' ? 'bg-blue-500/30 text-blue-400' : 'bg-dark-lighter text-light'}`}
+                  onClick={() => setCourseCategory('postgraduate')}
+                >
+                  Postgraduate
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="courseId" className="block text-light text-xs font-semibold mb-1">
+                  Course *
+                </label>
+                <select
+                  id="courseId"
+                  name="courseId"
+                  value={formData.courseId}
+                  onChange={handleChange}
+                  className="bg-dark-lighter border border-dark-accent rounded-md px-2.5 py-1.5 text-sm w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
+                  required
+                >
+                  <option value="">Select Course</option>
+                  {filteredCourses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.name} ({course.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="semester" className="block text-light text-xs font-semibold mb-1">
+                  Semester *
+                </label>
+                <select
+                  id="semester"
+                  name="semester"
+                  value={formData.semester}
+                  onChange={handleChange}
+                  className="bg-dark-lighter border border-dark-accent rounded-md px-2.5 py-1.5 text-sm w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
+                  required
+                >
+                  {semesters.map((semester) => (
+                    <option key={semester} value={semester}>
+                      {semester}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="resourceType" className="block text-light text-xs font-semibold mb-1">
+                  Resource Type *
+                </label>
+                <select
+                  id="resourceType"
+                  name="resourceType"
+                  value={formData.resourceType}
+                  onChange={handleChange}
+                  className="bg-dark-lighter border border-dark-accent rounded-md px-2.5 py-1.5 text-sm w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
+                  required
+                >
+                  {Object.entries(RESOURCE_TYPES).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="externalUrl" className="block text-light text-xs font-semibold mb-1 flex items-center">
+                  <FaLink className="text-blue-400 mr-1" /> External URL
+                </label>
+                <input
+                  type="url"
+                  id="externalUrl"
+                  name="externalUrl"
+                  value={formData.externalUrl || ''}
+                  onChange={handleChange}
+                  className="bg-dark-lighter border border-dark-accent rounded-md px-2.5 py-1.5 text-sm w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
+                  placeholder="https://example.com"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-light text-xs font-semibold mb-1">
+                Tags *
+              </label>
+              <TagSelector
+                availableTags={tags.map(tag => tag.name)}
+                selectedTags={formData.tags}
+                onChange={handleTagsChange}
+              />
             </div>
           </div>
         </div>
-      )}
 
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4">
-          <label htmlFor="title" className="block text-light text-sm font-bold mb-2">
-            Title *
-          </label>
-          <input
-            type="text"
-            id="title"
-            name="title"
-            value={formData.title}
-            onChange={handleChange}
-            className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-2 w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
-            required
-          />
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="description" className="block text-light text-sm font-bold mb-2">
-            Description *
-          </label>
-          <textarea
-            id="description"
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            rows={4}
-            className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-2 w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent resize-none"
-            required
-          />
-        </div>
-
-        {/* Course Category Toggle */}
-        <div className="mb-4">
-          <label className="block text-light text-sm font-bold mb-2 flex items-center">
-            <FaBookOpen className="text-blue-400 mr-1" /> Course Category
-          </label>
-          <div className="flex border border-dark-accent rounded-md overflow-hidden">
-            <button
-              type="button"
-              className={`flex-1 py-2 ${courseCategory === 'undergraduate' ? 'bg-blue-500/30 text-blue-400' : 'bg-dark-lighter text-light'}`}
-              onClick={() => setCourseCategory('undergraduate')}
-            >
-              Undergraduate
-            </button>
-            <button
-              type="button"
-              className={`flex-1 py-2 ${courseCategory === 'postgraduate' ? 'bg-blue-500/30 text-blue-400' : 'bg-dark-lighter text-light'}`}
-              onClick={() => setCourseCategory('postgraduate')}
-            >
-              Postgraduate
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          {/* Course Selection */}
-          <div>
-            <label htmlFor="courseId" className="block text-light text-sm font-bold mb-2">
-              Course *
-            </label>
-            <select
-              id="courseId"
-              name="courseId"
-              value={formData.courseId}
-              onChange={handleChange}
-              className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-2 w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
-              required
-            >
-              <option value="">Select Course</option>
-              {filteredCourses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.name} ({course.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="semester" className="block text-light text-sm font-bold mb-2">
-              Semester *
-            </label>
-            <select
-              id="semester"
-              name="semester"
-              value={formData.semester}
-              onChange={handleChange}
-              className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-2 w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
-              required
-            >
-              {semesters.map((semester) => (
-                <option key={semester} value={semester}>
-                  {semester}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="resourceType" className="block text-light text-sm font-bold mb-2">
-            Resource Type *
-          </label>
-          <select
-            id="resourceType"
-            name="resourceType"
-            value={formData.resourceType}
-            onChange={handleChange}
-            className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-2 w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
-            required
-          >
-            {Object.entries(RESOURCE_TYPES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="mb-4">
-          <label className="block text-light text-sm font-bold mb-2">
-            Tags *
-          </label>
-          <TagSelector
-            availableTags={tags.map(tag => tag.name)}
-            selectedTags={formData.tags}
-            onChange={handleTagsChange}
-          />
-          <p className="text-xs text-accent mt-1">
-            Select existing tags or create new ones by typing and pressing Enter
-          </p>
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="externalUrl" className="block text-light text-sm font-bold mb-2 flex items-center">
-            <FaLink className="text-blue-400 mr-1" /> External URL (Optional)
-          </label>
-          <input
-            type="url"
-            id="externalUrl"
-            name="externalUrl"
-            value={formData.externalUrl || ''}
-            onChange={handleChange}
-            className="bg-dark-lighter border border-dark-accent rounded-md px-3 py-2 w-full text-light focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-transparent"
-            placeholder="https://example.com"
-          />
-        </div>
-
-        <div className="mb-6">
-          <label htmlFor="file" className="block text-light text-sm font-bold mb-2 flex items-center">
-            <FaUpload className="text-blue-400 mr-1" /> Upload Document (Optional)
-          </label>
-
-          <div className="flex items-center">
-            <label htmlFor="file" className="gradient-border bg-dark px-4 py-2 rounded-md font-medium cursor-pointer hover:bg-dark-light transition-colors">
-              Choose File
-            </label>
-            <input
-              type="file"
-              id="file"
-              name="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              className="hidden"
-              accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.tsv,.rtf,.odt,.odp,.ods,.jpg,.jpeg,.png,.gif,.bmp,.webp,.tif,.tiff,.zip,.rar"
-            />
-            <span className="ml-3 text-sm text-light-darker flex items-center">
-              {fileName ? (
-                <>
-                  {fileType === 'PDF' && <FaFilePdf className="text-red-500 mr-2" />}
-                  {fileType === 'Word Document' && <FaFileWord className="text-blue-500 mr-2" />}
-                  {fileType === 'Presentation' && <FaFilePowerpoint className="text-orange-500 mr-2" />}
-                  {fileType === 'Excel Spreadsheet' && <FaFileExcel className="text-green-500 mr-2" />}
-                  {fileType === 'CSV File' && <FaFileCsv className="text-teal-500 mr-2" />}
-                  {fileType === 'Text File' && <FaFileAlt className="text-yellow-500 mr-2" />}
-                  {fileType === 'Image' && <FaFileImage className="text-purple-500 mr-2" />}
-                  {fileType === 'Archive' && <FaFileArchive className="text-gray-400 mr-2" />}
-                  {fileType === 'Document' && <FaFile className="text-gray-400 mr-2" />}
-                  {fileType}: {fileName}
-                </>
-              ) : (
-                initialData?.fileUrl ? 'Current file will be kept' : 'No file chosen'
-              )}
-            </span>
-          </div>
-          <p className="text-xs text-accent mt-1">Max 25MB. Supported: PDF, Word, PowerPoint, Excel, CSV, Text, Images (JPG/PNG/GIF/WEBP/TIFF), Archives (ZIP/RAR).</p>
-        </div>
-
-        <div className="flex justify-between">
+        <div className="flex justify-end gap-3 mt-5 pt-4 border-t border-line/20">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="gradient-border bg-dark px-4 py-2 rounded-md font-medium hover:bg-dark-light transition-colors"
+            className="gradient-border bg-dark px-4 py-1.5 text-sm rounded-md font-medium hover:bg-dark-light transition-colors"
           >
             Cancel
           </button>
@@ -522,7 +529,7 @@ const NoteForm = ({ initialData, isEditing = false }: NoteFormProps) => {
           <button
             type="submit"
             disabled={isLoading}
-            className="gradient-border bg-dark px-4 py-2 rounded-md font-medium hover:bg-dark-light transition-colors"
+            className="bg-indigo text-white px-5 py-1.5 text-sm rounded-md font-medium hover:bg-indigo-light disabled:opacity-50 transition-colors"
           >
             {isLoading ? 'Saving...' : isEditing ? 'Update Note' : 'Create Note'}
           </button>
